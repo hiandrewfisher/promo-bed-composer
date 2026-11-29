@@ -71,5 +71,15 @@ function rehearse(notes,family,INS,L){
  for(let i=notes.length-1;i>=0;i--)if(remove.has(notes[i]))notes.splice(i,1);return report
 }
 
-root.PBCSamplePerformance={version:2,AUDIT,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
+
+// Native recorded attack and decay are the source of articulation. Do not
+// re-envelope a piano or pluck as though it were a synthetic sustain.
+function envelope(p,dur,att,rel){if(!p)return null;const d=Math.max(.012,dur),a=Math.max(.001,Math.min(att,d*.55)),tail=Math.max(.008,rel),pts=p.pressure;
+ if(!p.sustained)return [[0,0],[a,1],[Math.max(a+.001,d*.65),.98],[d,1],[d+tail,0]].filter((x,i,z)=>!i||x[0]>z[i-1][0]);
+ const w=.30+.38*p.strength,q=[0,.22,.58,1],v=q.map((_,i)=>clamp(1+w*(pts[i]-1),.55,1.25));return [[0,0],[a,v[0]],[a+(d-a)*.28,v[1]],[a+(d-a)*.66,v[2]],[d,v[3]],[d+tail,0]]
+}
+function layerPlan(primary,alternate,primaryRate,altRate,lo,hi,stopAt){if(!primary||!alternate||hi<=lo+.012)return null;const info=analyze(alternate),body=Math.max(info.first,Math.min(info.attack+.018,alternate.duration*.3)),remain=(alternate.duration-body)/altRate;const needsLoop=stopAt-lo>remain-.015;if(needsLoop&&!info.loop)return null;if(needsLoop&&body>=info.loop.end)return null;const original=analyze(primary),ratio=clamp(original.rms/Math.max(.00001,info.rms),.65,1.5);return{body,needsLoop,loop:info.loop,ratio}}
+function layerTransition(a,b,lo,hi,ratio=1){for(let i=0;i<=10;i++){const q=i/10,[x,y]=layerWeights(q),t=lo+(hi-lo)*q;if(i===0){a.setValueAtTime(x,t);b.setValueAtTime(y*ratio,t)}else{a.linearRampToValueAtTime(x,t);b.linearRampToValueAtTime(y*ratio,t)}}}
+
+root.PBCSamplePerformance={version:3,AUDIT,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,envelope,layerPlan,layerTransition,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
 })(typeof window==='object'?window:globalThis);
