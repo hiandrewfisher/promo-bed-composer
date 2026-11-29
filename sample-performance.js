@@ -8,7 +8,7 @@ const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCod
 const FAMILIES={
  cello:[.30,.30,.38,2.0],violin:[.30,.33,.40,2.4],erhu:[.34,.31,.45,2.5],bow:[.26,.25,.35,1.8],solo:[.25,.25,.35,1.8],ens:[.16,.18,.22,.8],
  harmonica:[.43,.37,.49,2.2],sax:[.39,.40,.42,2.4],clarinet:[.20,.20,.31,1.1],oboe:[.23,.26,.36,1.4],bassoon:[.22,.24,.32,1.3],flute:[.26,.28,.45,1.7],recorder:[.18,.23,.31,1.1],reed:[.28,.32,.35,1.8],pipe:[.22,.24,.36,1.3],horn:[.26,.36,.39,1.6],trumpet:[.35,.43,.38,2],trombone:[.34,.36,.37,2],brass:[.31,.36,.37,1.8],voice:[.25,.23,.42,1.5],
- acguitar:[.10,.30,.10,0],elguitar:[.10,.29,.16,.8],guitar:[.10,.25,.12,.6],piano:[.04,.23,.06,0],epiano:[.04,.20,.09,0],harp:[.05,.22,.07,0],pluck:[.06,.25,.09,0],pizz:[.07,.24,.10,0],bassU:[.10,.24,.12,.5],ebass:[.10,.22,.10,.5],mallet:[.04,.20,.06,0],vibes:[.08,.19,.10,0],organ:[.12,.12,.15,0]
+ acguitar:[.10,.30,.10,0],elguitar:[.10,.29,.16,.8],guitar:[.10,.25,.12,.6],piano:[.04,.23,.06,0],epiano:[.04,.20,.09,0],harp:[.05,.22,.07,0],pluck:[.06,.25,.09,0],pizz:[.07,.24,.10,0],bassU:[.10,.24,.12,.5],bassE:[.10,.22,.10,.5],ebass:[.10,.22,.10,.5],stac:[.08,.18,.08,0],ss:[.25,.25,.35,1.8],rd:[.28,.32,.35,1.8],tb:[.31,.36,.37,1.8],mallet:[.04,.20,.06,0],vibes:[.08,.19,.10,0],organ:[.12,.12,.15,0]
 };
 function analyze(buffer){
  if(cache.has(buffer))return cache.get(buffer);
@@ -47,9 +47,10 @@ function crossfade(a,b,start,end){if(end<=start)return;for(let i=0;i<=10;i++){co
 // Fixed release policy from the 24-bed v185 listening audit. Whole-bed evidence
 // identifies risky exposed families, not a proven ranking of individual banks.
 // No local ratings, imports, or learned star predictors are consulted.
-const AUDIT=Object.freeze({version:'v185',beds:24,belowFour:23,stars:[9,12,2,1,0],producerPassed:24,reportedNotes:15578,recordedNotes:82,recordedTransitions:0,recordedLayerCrossfades:0});
+const AUDIT=Object.freeze({version:'v189',beds:32,belowFour:32,stars:[16,10,6,0,0],primarySources:15673,recordedTransitions:9,recordedLayerCrossfades:0,interpretation:'whole-bed listening labels; not isolated instrument ratings'});
+const heldBack=new Set(['cp80','eguitar','splendid','green_twang','shiny_el','fmclav','kawai_legacy','pianet','sneaky','wurli']);const caution=new Set(['felt','babyblue','renorgfull','darkblack_warm','vc_organ_8inch','pasta_lin','darkblack_stac','meat_pizz','steel','emily','steinway','vc_sec_spic']);function automatic(id){return !heldBack.has(id)}
 const exposed=new Set(['sax','brass','flute','woodwind','harmonica','strsolo','voice','bowbass']);
-function cast(id,family,role,source){const solo=/^(lead|riff|counter|color)$/.test(role);if(!solo)return 1;return exposed.has(family)&&source!=='sy'?.38:1}
+function cast(id,family,role,source){const solo=/^(lead|riff|counter|color)$/.test(role),prior=heldBack.has(id)?.04:caution.has(id)?.32:['osiris','strings','vibes_bow'].includes(id)?1.3:1;return prior*(solo&&exposed.has(family)&&source!=='sy'?.55:1)}
 function risk(c,family){const a=(c.notes||[]).filter(n=>!n.skip&&!n.r.fx),roles=new Map();for(const n of a){const k=n.r.name,v=roles.get(k)||{id:n.r.id,role:k,weight:0};v.weight+=Math.min(2,n.dur||0)*(n.v||0);roles.set(k,v)}let total=0,pen=0;for(const v of roles.values()){const w=v.weight*(/^(lead|riff|counter|color)$/.test(v.role)?3:1);total+=w;pen+=w*(exposed.has(family(v.id))?.48:0)}return total?pen/total:0}
 function naturalAttack(p,att,rate,connected){if(!p)return att;const recorded=p.a.attack/Math.max(.01,rate);return clamp(connected?Math.min(.018,att*.4):Math.min(att,.006+.35*Math.max(0,att-recorded)),.002,.045)}
 function offset(p,buffer,rate,dur){if(!p?.connected||!p.sustained||dur<.09)return 0;const t=Math.min(.075,Math.max(p.a.first,p.a.attack*.65));return clamp(t,0,Math.max(0,Math.min(buffer.duration-.09,buffer.duration-dur*rate*.4)))}
@@ -81,5 +82,24 @@ function envelope(p,dur,att,rel){if(!p)return null;const d=Math.max(.012,dur),a=
 function layerPlan(primary,alternate,primaryRate,altRate,lo,hi,stopAt){if(!primary||!alternate||hi<=lo+.012)return null;const info=analyze(alternate),body=Math.max(info.first,Math.min(info.attack+.018,alternate.duration*.3)),remain=(alternate.duration-body)/altRate;const needsLoop=stopAt-lo>remain-.015;if(needsLoop&&!info.loop)return null;if(needsLoop&&body>=info.loop.end)return null;const original=analyze(primary),ratio=clamp(original.rms/Math.max(.00001,info.rms),.65,1.5);return{body,needsLoop,loop:info.loop,ratio}}
 function layerTransition(a,b,lo,hi,ratio=1){for(let i=0;i<=10;i++){const q=i/10,[x,y]=layerWeights(q),t=lo+(hi-lo)*q;if(i===0){a.setValueAtTime(x,t);b.setValueAtTime(y*ratio,t)}else{a.linearRampToValueAtTime(x,t);b.linearRampToValueAtTime(y*ratio,t)}}}
 
-root.PBCSamplePerformance={version:3,AUDIT,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,envelope,layerPlan,layerTransition,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
+
+// Retain musical phrasing while limiting incessant repeated strikes in support roles.
+// No additional audio source or substitute is created.
+function restraint(notes,hits,bpm,group,enabled=true){
+ const report={removedNotes:0,removedHits:0,byRole:{},byHitGroup:{}};if(!enabled)return report;
+ const beat=60/Math.max(40,bpm),bin=beat/2,lanes=new Map(),drop=new Set();
+ for(const n of notes){if(n.skip||n.r.fx||!/^keys|pulse|pad|color|riff/.test(n.r.name)||n.opening||n.focus||n.mel===1)continue;const k=n.r.name+'|'+Math.floor((n.t+.015)/bin),a=lanes.get(k)||[];a.push(n);lanes.set(k,a)}
+ for(const a of lanes.values()){const role=a[0].r.name,cap=/^keys|pad/.test(role)?4: /^pulse/.test(role)?3:2;if(a.length<=cap)continue;
+  // Prefer intentional chord attacks and remove quiet ornaments first, then crowded duplicates.
+  a.sort((x,y)=>((y.v||0)+.10*Math.min(1,y.dur)-.2*!!(y.fill||y.halo||y.uni))-((x.v||0)+.10*Math.min(1,x.dur)-.2*!!(x.fill||x.halo||x.uni)));
+  for(const n of a.slice(cap)){drop.add(n);report.removedNotes++;report.byRole[role]=(report.byRole[role]||0)+1}
+ }for(let i=notes.length-1;i>=0;i--)if(drop.has(notes[i]))notes.splice(i,1);
+ const hbins=new Map();for(const h of hits){if(h.skip)continue;const g=group[h.n]||'perc';if(g==='fx')continue;const k=g+'|'+Math.floor((h.t+.012)/beat),a=hbins.get(k)||[];a.push(h);hbins.set(k,a)}
+ const hd=new Set();for(const a of hbins.values()){const g=group[a[0].n]||'perc',cap=g==='hat'?2:g==='perc'?2:g==='kick'?2:g==='snare'?2:1;if(a.length<=cap)continue;a.sort((x,y)=>y.v-x.v);for(const h of a.slice(cap)){hd.add(h);report.removedHits++;report.byHitGroup[g]=(report.byHitGroup[g]||0)+1}}
+ for(let i=hits.length-1;i>=0;i--)if(hd.has(hits[i]))hits.splice(i,1);return report;
+}
+function layerIndex(n,meanForce,last){const f=clamp(n.pressure?.force??n.v,.01,.99),v=clamp(n.v,.01,.99),q=.72*f+.28*v+.18*(f-meanForce)+(n.focus?.055:0);return q>.57?1:q<.43?0:(last===0?1:0)}
+function summarize(events){const roles={};for(const e of events){const r=roles[e.role]??={notes:0,recordedVariants:0,sourceCounts:{},maxShift:0,looped:0};r.notes++;r.maxShift=Math.max(r.maxShift,Math.abs(e.transposeSemitones||0));r.looped+=+(e.loop?.kind==='matched');for(const a of e.actualSources||[]){r.sourceCounts[a.sample]=(r.sourceCounts[a.sample]||0)+1;if(a.kind!=='primary')r.recordedVariants++}}for(const r of Object.values(roles)){r.uniqueSamples=Object.keys(r.sourceCounts).length;r.maxSampleRepeats=Math.max(0,...Object.values(r.sourceCounts));r.notesPerUniqueSample=r.notes/Math.max(1,r.uniqueSamples)}return roles}
+
+root.PBCSamplePerformance={version:4,AUDIT,automatic,restraint,layerIndex,summarize,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,envelope,layerPlan,layerTransition,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
 })(typeof window==='object'?window:globalThis);
