@@ -43,6 +43,7 @@ From the repository root with Node installed:
 - `node tests/verify-discovery.cjs`: all 19 genres, major/minor, 6/25/60-second excerpts, source-hook pitch/rhythm preservation, motif returns, blended-genre parity, register limits, deterministic humanization and parallel-free harmonic voices.
 - `node tests/check-corpus-arrangements.cjs`: 260 compositions sampled across the corpus and all genres.
 - `node tests/verify-score-engine.cjs`: stored-score endpoint, slider differences, deterministic composition, 128 unique sources and persistent source history.
+- `node tests/verify-sfz.cjs`: the SFZ engine against the banks' own published `.sfz` files (CC0 fixtures in `tests/fixtures/`): Meta Piano's 88 keys and four equal-power crossfaded velocity layers, Growlybass's four dynamics x four round-robin takes and the hole at MIDI 80, the nylon guitar's six string groups and three keyswitched play styles, ARIA `#define`/`#include`, and that no General MIDI preset or soundfont URL remains in the shipped files.
 - `node tests/verify-melody.cjs`: no browser needed. Every bed gets a source tune in every genre as recently-used sources accumulate; the melody sits in its singing range, is harmonized, has its harmony underneath it, and composes deterministically. Loads the page's scripts in Node through `tests/harness/`.
 
 Browser tests require Playwright and Chrome; set PLAYWRIGHT_PATH if the package is installed outside the standard module path. They verify generated waveforms, repeat playback, effect amplitude, longer tails, stereo energy, mobile layout and the restricted-preview folder workflow. Third-party sample and score credits appear in the app. Their original licenses apply. Tonal's MIT license is in vendor/TONAL-LICENSE.txt.
@@ -73,6 +74,7 @@ noticeably faster in a tab of its own.
 | `index.html` | the whole app, generated from `src/` — see `src/BUILD.md` |
 | `src/` | engine sources, build scripts and the `smoke.py` build gate |
 | `sf/hq`, `sf/rx`, `sf/sy` | instrument banks, base64 MP3 in JSON, one file per instrument |
+| `sfz.js` | the SFZ multisample engine: parses a bank's `.sfz` and selects the region for a note's pitch, velocity, take and keyswitch |
 | `sf/kit` | drum kits |
 | `lib/` | the public-domain score library the composer arranges from |
 | `scripts/`, `tests/` | the earlier discovery and verification tooling |

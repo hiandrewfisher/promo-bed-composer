@@ -11,6 +11,7 @@ on:
       - quality-test.cjs
       - quality-browser-test.cjs
       - musicianship.js
+      - sfz.js
       - sample-performance.js
       - tests/**
       - scripts/musicianship-report.cjs
@@ -26,6 +27,7 @@ jobs:
       - run: node tests/verify-musicians.cjs
       - run: node tests/verify-ensemble-pocket.cjs
       - run: node tests/verify-vocabulary.cjs
+      - run: node tests/verify-sfz.cjs
       - run: node tests/verify-melody.cjs
       - run: node scripts/musicianship-report.cjs reports
       - run: npm install --no-save playwright

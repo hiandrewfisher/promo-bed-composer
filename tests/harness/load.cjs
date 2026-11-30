@@ -18,7 +18,7 @@ module.exports=function load(root){
  const errs=[];
  vm.runInContext(fs.readFileSync(path.join(root,'vendor/tonal.min.js'),'utf8'),ctx);
  const re=/<script([^>]*)>([\s\S]*?)<\/script>/g;let m,i=0;
- while((m=re.exec(h))){const src=(m[1].match(/src="([^"?]+)/)||[])[1];let code=src?fs.readFileSync(path.join(root,src),'utf8'):m[2];if(!src&&code.includes('async function render(o,onStep){'))code=code.replace('async function render(o,onStep){','window.__H={humanRealismScore,FAMOF,compose};async function render(o,onStep){');
+ while((m=re.exec(h))){const src=(m[1].match(/src="([^"?]+)/)||[])[1];let code=src?fs.readFileSync(path.join(root,src),'utf8'):m[2];if(!src&&code.includes('async function render(o,onStep){'))code=code.replace('async function render(o,onStep){','window.__H={humanRealismScore,FAMOF,compose,deepPack,sfzLoad,sfzSet,deepBank,deepSet,SFZV,SFZP};async function render(o,onStep){');
   try{vm.runInContext(code,ctx,{filename:src||('inline'+i)})}catch(e){errs.push((src||'inline'+i)+': '+String(e.message).slice(0,120))}i++}
  return {ctx,errs,P:ctx.PBC};
 };
