@@ -54,6 +54,80 @@ return {pass:!reasons.length,reasons,firstAudibleSeconds:first,peak,rms,clips,in
 function seeds(o,old){if(o.arrangementSeed!=null||o.solo||o.mineOnly||o.song||o.ch)return old;const a=[...old],seen=new Set(a);for(let i=1;a.length<24;i++){const s=(o.seed^Math.imul(i,0x85ebca6b))>>>0;if(!seen.has(s)){a.push(s);seen.add(s)}}return a}
 root.PBCRadioGate={version:2,profile,features,symbolic,audio,seeds};
 })(window);</script>
+<script>(function songDirector(root){
+'use strict';
+const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0,pc=m=>((m%12)+12)%12,fg=n=>/^(lead|riff|counter|color|dbl)$/.test(n.r?.name||''),support=n=>/^(keys|pulse|pad|organ|harm|counter|color|dbl|riff)/.test(n.r?.name||''),bass=n=>/^(bass|sub)/.test(n.r?.name||'');
+const overlap=(a,b)=>a.B<b.B+b.d-.04&&a.B+a.d>b.B+.04;
+function hash(x){x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return(x^(x>>>16))>>>0}
+function arrange(ev,dr,P,z){
+const {o,S,roles,cAt,scale,key,bbB,vEnd,vA,bpm,INS,group}=z;if(o.mineOnly)return;
+const candidates=Object.values(roles).filter(r=>/^(lead|riff|counter|keys|pulse|pad)$/.test(r.name)&&!o.ch?.[r.name]?.mute&&INS[r.id]&&r.reg[1]-r.reg[0]>=7);
+if(!candidates.length)return;
+const name=String(S.n||'').toLowerCase(),jazz=/jazz|bop|bossa|swing|soul/.test(name),funk=/funk|disco|afro|reggae|latin/.test(name),electronic=/house|techno|trance|electro|synthwave|drum.*bass|dubstep/.test(name),slow=/ambient|cinema|orchestr|classical|romantic|meditat|impression/.test(name),folk=/folk|americana|country|bluegrass/.test(name);
+const count=r=>ev.filter(n=>n.r===r&&!n.uni&&!n.sym&&!n.fill).length;
+const preferred=P.grammar?.role;
+const ranked=candidates.map(r=>({r,q:(r.name==='riff'?3:r.name==='lead'?2.7:r.name==='counter'?1.2:0)+(r.name===preferred?.25:0)+Math.min(1,count(r)/16)+(INS[r.id][2]==='deep'?.9:0)-(/harmonica|mallet|reed|pipe|brass/.test(r.kind)&&!jazz&&!folk?.7:0)+(r.reg[0]<=72&&r.reg[1]>=60?.4:-.8)})).sort((a,b)=>b.q-a.q);
+const primary=ranked[0].r;P.grammar??={phrases:[]};P.grammar.role=primary.name;
+const report={version:1,primary:primary.name,instrument:primary.id,generated:0,statements:0,returns:0,revoiced:0,removed:0,bassLocks:0,voiceEndBeat:vEnd};
+P.songDirector=report;
+if(!o.piece){
+const bounds=INS[primary.id],lo=Math.max(bounds[4],primary.reg[0],primary.name==='keys'?49:53),hi=Math.min(bounds[5],primary.reg[1],slow?77:76),lower=hi-lo>=5?lo:Math.max(bounds[4],primary.reg[0]),upper=hi-lo>=5?hi:Math.min(bounds[5],primary.reg[1]),center=C(65,lower,upper);
+const pool=[];for(let m=lower;m<=upper;m++)if(scale.includes(pc(m-key)))pool.push(m);
+if(pool.length>=3){
+const templates=slow?[[[0,1.5],[1.75,.75],[3,1]],[[0,2],[2.5,1.25]],[[.5,1],[2,1.5]]]:jazz||funk?[[[.5,.5],[1.5,.75],[2.75,.45],[3.5,.5]],[[0,.65],[1.25,.45],[2.5,1.1]],[[.75,.4],[1.5,.5],[2.25,.6],[3.5,.45]]]:electronic?[[[0,.75],[1,.5],[2.5,.5],[3.25,.5]],[[.5,.75],[1.5,.5],[3,1]],[[0,1],[1.5,.5],[2.5,.75]]]:folk?[[[0,1],[1.5,.5],[2.5,1.2]],[[.5,.5],[1,1],[2.5,.5],[3,1]]]:[[[0,.75],[1,.45],[2,1.25],[3.5,.45]],[[.5,.75],[1.5,.45],[2.5,1.2]],[[0,1],[1.5,.5],[2.5,.5],[3,1]]];
+const shapeBank=[[0,0,1,2],[0,1,0,-1],[0,1,2,1],[0,-1,0,1],[0,0,-1,1],[0,2,1,0],[0,1,1,0],[0,-1,-2,-1]];
+const startBar=0,endBar=Math.max(0,Math.floor((bbB-3.6)/4)*4),post=Math.min(endBar,Math.max(0,Math.ceil(vEnd/4)*4)),statements=[];for(let b=startBar;b+1.5<bbB;b+=4)statements.push(b);
+if(endBar>0&&!statements.includes(endBar))statements.push(endBar);
+let best=null;
+for(let j=0;j<64;j++){const h=hash((o.seed>>>0)^Math.imul(j+1,0x9e3779b1)),rh=templates[h%templates.length],shape=shapeBank[(h>>>5)%shapeBank.length],base=pool.reduce((q,m,i)=>Math.abs(m-center)<Math.abs(pool[q]-center)?i:q,0)+((h>>>12)%3)-1,seq=rh.map((_,i)=>pool[C(base+shape[i%shape.length],0,pool.length-1)]);
+if(new Set(seq).size<2)continue;
+let q=0,tot=0;for(const bar of statements)for(let i=0;i<rh.length;i++){const [b,d]=rh[i],ch=cAt(bar+b),strong=d>=.75||b%1===0;const dist=ch?.pcs?.includes(pc(seq[i]))?0:Math.min(3,...(ch?.pcs||[]).map(x=>Math.min(pc(x-seq[i]),pc(seq[i]-x))));q+=strong?1-dist*.40:1-dist*.13;tot++}
+const iv=seq.slice(1).map((m,i)=>m-seq[i]);q=q/Math.max(1,tot)-.12*avg(iv.map(x=>Math.max(0,Math.abs(x)-4)))-.10*avg(iv.slice(1).map((x,i)=>+(x*iv[i]<0&&Math.abs(x)>=4&&Math.abs(iv[i])>=4)))+.025*((h>>>16)%11)/10;
+if(!best||q>best.q)best={rh,seq,q}}
+if(best){
+const removed=ev.filter(n=>n.r===primary&&!n.opening&&!n.r.fx);const keep=ev.filter(n=>!removed.includes(n));ev.splice(0,ev.length,...keep);report.removed+=removed.length;
+for(const bar of statements){const after=bar>=post&&bar+2>=vEnd,answer=Math.floor(bar/4)%4===3,under=bar<vEnd,active=under?C(vA(bar+1),0,1):0;
+for(let i=0;i<best.rh.length;i++){const [off,d0]=best.rh[i],B=bar+off;if(B>=bbB-.2)continue;let m=best.seq[i],ch=cAt(B),d=Math.min(d0,bbB-B-.08);if(d<.12)continue;
+// Keep the actual recurring pitches; only repair a sustained dissonance against the current harmony.
+if(d>=.75&&ch?.pcs?.length&&!ch.pcs.includes(pc(m))){const p=pool.filter(x=>Math.abs(x-m)<=2&&ch.pcs.includes(pc(x))).sort((a,b)=>Math.abs(a-m)-Math.abs(b-m));if(p.length)m=p[0]}
+if(answer&&i===best.rh.length-1&&bar!==post){const opts=pool.filter(x=>Math.abs(x-m)<=2&&ch?.pcs?.includes(pc(x)));if(opts.length)m=opts[0]}
+const v=C((after?.62:.48)*(i===0?.98:i===best.rh.length-1?1.05:.86)*(1-.14*active),.24,.72);ev.push({r:primary,B,d,m,v,dt:0,sc:0,mel:1,hk:1,songHook:1,phraseFocus:i===best.rh.length-1?.86:i===0?.6:.35,phraseEnd:i===best.rh.length-1?1:0,legato:d>=.7?1:0});report.generated++}
+report.statements++;if(bar>0)report.returns++}
+report.motif={pitches:best.seq,rhythm:best.rh,fit:Math.round(best.q*1000)/1000,postBar:post};
+}}
+}
+const melody=ev.filter(n=>n.r===primary&&!n.uni&&!n.sym&&!n.r.fx&&!n.opening).sort((a,b)=>a.B-b.B);
+if(!melody.length)return;
+for(const n of melody)n.mel=1;
+const remove=new Set(),accomp=ev.filter(n=>n.r!==primary&&!n.r?.fx&&!bass(n)&&!n.opening);
+for(const n of accomp){
+const act=melody.filter(m=>overlap(n,m));if(!act.length)continue;
+const target=Math.min(...act.map(m=>m.m))-3,hi=Math.min(INS[n.r.id]?.[5]??127,n.r.reg[1]),lo=Math.max(INS[n.r.id]?.[4]??0,n.r.reg[0]),secondary=fg(n)||/^harm/.test(n.r.name),quietPad=/^pad/.test(n.r.name)&&n.d>=1.2;
+if(secondary&&!n.fill&&!n.answer&&o.song?.fullHarmony!==1){if(n.d<.8||act.length>1){remove.add(n);continue}n.v*=.48}
+if(n.m>target&&!quietPad){let x=n.m;while(x>target&&x-12>=lo)x-=12;if(x<=target&&x>=lo&&x<=hi){if(x!==n.m){n.m=x;report.revoiced++}}else if(n.v>.16){if(secondary||n.d<.55){remove.add(n);continue}n.v*=.48}}
+if(act.some(m=>Math.abs(m.m-n.m)<3)&&!n.intentional){if(n.d<.65||secondary){remove.add(n);continue}n.v*=.5}
+if(quietPad&&n.m>target)n.v*=.55;
+if(n.fill&&act.some(m=>Math.abs(m.B-n.B)<.35)){remove.add(n);continue}
+if(n.m<47&&!/^pad/.test(n.r.name)&&ev.some(b=>bass(b)&&overlap(n,b))){if(n.m+12<=target&&n.m+12<=hi)n.m+=12;else n.v*=.6}
+}
+if(remove.size){for(let i=ev.length-1;i>=0;i--)if(remove.has(ev[i]))ev.splice(i,1);report.removed+=remove.size}
+// Bass locks only where the genre normally requires a kick anchor; preserve walking, one-drop and orchestral lines.
+if(!jazz&&!slow&&!/reggae/.test(name)){const kicks=dr.filter(x=>group[x.n]==='kick').map(x=>x.B);for(const n of ev.filter(bass)){if(n.opening||n.B<0||n.B%1>.15||n.d<.4)continue;const k=kicks.find(x=>Math.abs(x-n.B)<=.16);if(k!=null){n.dt=0;report.bassLocks++}}}
+const lastStart=Math.max(0,Math.min(vEnd,bbB-2));for(const n of ev){if(n.B>=lastStart&&n.B<bbB&&!n.r.fx){if(n.r===primary)n.v=C(n.v*1.14,.03,.88);else if(bass(n))n.v=C(n.v*1.08,.03,.85)}}
+}
+function review(c,o){
+const ns=(c.notes||[]).filter(n=>!n.skip&&!n.r?.fx&&!n.uni&&!n.sym),D=c.meta?.detail?.expression?.songDirector,primary=D?.primary||c.meta?.detail?.expression?.grammar?.role||'lead',line=ns.filter(n=>n.r.name===primary&&n.mel!==2).sort((a,b)=>a.B-b.B),ac=ns.filter(n=>n.r.name!==primary&&!bass(n)),L=o.L||30,post=c.meta?.detail?.voiceEndBeat??(o.A?.len||0)*(c.bpm||120)/60;
+let covered=0,above=0,close=0,competition=0;for(const n of line){const a=ac.filter(m=>m.t<n.t+n.dur-.04&&m.t+m.dur>n.t+.04&&m.v>=n.v*.55);if(a.length)covered++;if(a.some(m=>m.m>=n.m&&m.v>=n.v*.75))above++;if(a.some(m=>Math.abs(m.m-n.m)<=2&&m.v>=n.v*.65))close++;if(a.filter(fg).length>1)competition++}
+const den=Math.max(1,line.length),space=C(1-.6*above/den-.45*close/den-.35*competition/den),bins=new Map();for(const n of line){const b=Math.floor(Math.max(0,n.B)/4),a=bins.get(b)||[];a.push(n);bins.set(b,a)}
+const bars=[...bins.values()].filter(x=>x.length>=2),similar=(a,b)=>{const m=Math.min(a.length,b.length);if(m<2)return 0;const iv=(x,i)=>x[i].m-x[0].m;return avg(Array.from({length:m},(_,i)=>.65*Math.exp(-Math.abs(iv(a,i)-iv(b,i))/2)+.35*Math.exp(-Math.abs((a[i].B-a[0].B)-(b[i].B-b[0].B))/.18)))*m/Math.max(a.length,b.length)};
+let recurrence=0;for(let i=1;i<bars.length;i++)recurrence=Math.max(recurrence,similar(bars[0],bars[i]));
+const coverage=C(bars.length/Math.max(1,Math.min(3,Math.floor(L*(c.bpm||120)/240)))),hook=C(.65*recurrence+.35*coverage),after=line.filter(n=>n.B>=post-.25),endAvailable=L-(o.A?.len||0)-(c.offset||0),returnFit=endAvailable<1.2?recurrence:after.length?Math.max(recurrence,.6):.25;
+const roleCount=new Set(ns.map(n=>n.r.name)).size,ensemble=C(space*(roleCount<=8?1:.9)),score=100*Math.pow(Math.max(.05,hook),.36)*Math.pow(Math.max(.05,ensemble),.35)*Math.pow(Math.max(.05,returnFit),.19)*Math.pow(Math.max(.05,coverage),.1);
+const reasons=[];if(line.length<3&&L>=8)reasons.push('No developed foreground motif');if(bars.length>=2&&recurrence<.35)reasons.push('No recognizable motif return');if(space<.50)reasons.push('Foreground obscured by arrangement');
+return {version:1,score:Math.round(score*100)/100,pass:!reasons.length,reasons,hook,recurrence,space,returnFit,coverage,primary,notes:line.length,aboveShare:above/den,collisionShare:close/den,sections:bars.length,postNotes:after.length,roleCount,calibrated:false}
+}
+root.PBCSongDirector={arrange,review};
+})(window);</script>
 <script src="procedural-math.js?v=6"></script>
 <script src="sample-performance.js?v=6"></script><script src="sfz.js?v=1"></script><script src="musicianship.js?v=1"></script>
 <script src="userlib.js?v=score-only-7"></script>
@@ -665,7 +739,7 @@ function humanRealismScore(c){return window.PBCExperience.score(c.meta?.detail||
 const misfit=(x,rn)=>!fits(x)||!roleOK(x,rn)||MISFIT.some(([g,r,i])=>g.test(GN)&&r.test(rn)&&i.test(x));
 function lineup(base,pat,H,used,reg,rn,allowFM,XP){{const kx=KEEP[rn]||KEEP[rn.replace(/2$/,'')];if(kx&&INS[kx]&&!used.has(kx)){WHY[rn]={source:'kept from the previous take'};return kx}}const NV=new Set([...Object.keys(INS).filter(x=>!realAuto(x)),'aj_sq','aj_saw','xp_sawpl',...[...NEVER].filter(x=>!isWind(x))]);base=base.filter(x=>!isWind(x));base=base.filter(x=>!NV.has(x)&&(allowFM||!FMKEYS.has(x)));if(!base.length)base=(ALT[rn]||[]).filter(x=>INS[x]&&!NV.has(x));if(base.some(x=>FAMOF(x)==='piano')&&!base.includes('meta_upright'))base=base.concat('meta_upright');const w=new Map();for(const x of base){if(!INS[x])continue;w.set(x,(w.get(x)||0)+1.6);const c=CATOF[x];if(c){for(const y of CATL[c])if(!w.has(y)&&fits(y)&&!NV.has(y)&&!isWind(y)&&(allowFM||!FMKEYS.has(y)))w.set(y,.45);if(SHORTPAT.has(pat)&&SHORTOF[c])for(const y of CATL[SHORTOF[c]]||[])if(!w.has(y)&&!NV.has(y)&&!isWind(y))w.set(y,.5)}}
  for(const y of goodFor(rn))if(!w.has(y)&&!NV.has(y)&&(allowFM||!FMKEYS.has(y)))w.set(y,.35);if(GFIT){const rf=ROLEFAM(rn),LOWF=['ebass','upright','synbass','bowbass','sub'];for(const x of Object.keys(INS)){if(w.has(x)||NV.has(x)||isWind(x)||!fits(x)||(!allowFM&&FMKEYS.has(x)))continue;const f=FAMOF(x);if(rf?!rf.includes(f):LOWF.includes(f))continue;w.set(x,INS[x][2]==='ext'?.65:.65)}}const SRC={};for(const x of base)SRC[x]='genre band list';for(const[x,v]of w)if(!SRC[x])SRC[x]=goodFor(rn).includes(x)?'genre fit pool':v==.45?'genre-family library pick':'same-family sibling';let ok=[...w].filter(([x])=>!NV.has(x)&&!used.has(x)&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12);{const keep=ok.filter(([x])=>!CIRCUSFAM.has(FAMOF(x))||GENREINS.has(x)||(GSTRICT&&GSTRICT.has(FAMOF(x))));
-  if(keep.length)ok=keep}{const sg=GSIG&&(GSIG[rn]||GSIG[rn.replace(/2$/,'')]);if(sg){let fs=ok.filter(([x])=>sg.includes(FAMOF(x))&&!misfit(x,rn));if(!fs.length)fs=Object.keys(INS).filter(x=>!used.has(x)&&!NV.has(x)&&sg.includes(FAMOF(x))&&!misfit(x,rn)&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12).map(x=>{SRC[x]='genre signature';return[x,1]});if(fs.length)ok=fs}}{let f=ok.filter(([x])=>!misfit(x,rn));if(!f.length&&GFIT){const rf=ROLEFAM(rn);f=Object.keys(INS).filter(x=>!used.has(x)&&!isWind(x)&&!NV.has(x)&&fits(x)&&!misfit(x,rn)&&(!rf||rf.includes(FAMOF(x)))&&(rf||!['ebass','upright','synbass','bowbass','sub'].includes(FAMOF(x)))&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12).map(x=>{SRC[x]='genre family fallback';return[x,.5]})}if(f.length)ok=f}ok=ok.map(([x,v])=>[x,v*Math.pow(.35,AVOID[x]||0)*(FAV&&FAV.has(FAMOF(x))?4.5:1)*window.PBCProducer.instrument(INS[x][3],[...used].map(y=>INS[y][3]),XP,rn)]);if(XP?.amount){ok=ok.map(([x,v])=>[x,v*(window.PBCMusicians?.score(x,FAMOF(x),[...used],INS,reg,rn,pat,XP)||1)*window.PBCMusicians.sourceBias(x,INS[x][3],FAMOF(x),[...used].map(FAMOF),XP,rn,INS)]);}if(used.size&&[...used].filter(x=>INS[x]?.[2]==='ext').length>=2){const local=ok.filter(([x])=>INS[x][2]!=='ext');if(local.length)ok=local}if(!ok.length&&!REAL_ELECTRONIC){const pool=rn==='bass'?['jazzbass','swagbass','bassvi','sneaky']:rn==='pad'||rn==='pad2'?['strings','vla_sec','vc_sec','organ']:rn==='lead'||rn==='riff'||rn==='counter'?['grand','kawai','nylon','shiny_ac','eguitar','pianet','flute','cello']:['grand','kawai','nylon','shiny_ac','eguitar','pianet','harp','vibes'];ok=pool.filter(x=>realAuto(x)&&!used.has(x)&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=7).map(x=>{SRC[x]='recorded instrument casting before arrangement';return[x,1]})}if(!ok.length)return null;if(ok.length<=2&&ok.some(([x])=>(AVOID[x]||0)>=1)){const fam=new Set(ok.map(([x])=>FAMOF(x))),ws=ok.map(o=>o[1]).sort((a,b)=>a-b),w0=ws[ws.length>>1]*.6,pool=new Set(Object.keys(INS).filter(x=>fam.has(FAMOF(x))));for(const x of pool){if(!INS[x]||ok.some(o=>o[0]===x)||used.has(x)||!realAuto(x)||isWind(x)||misfit(x,rn)||!(INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12))continue;SRC[x]='variety: role alternative';ok.push([x,w0*Math.pow(.35,AVOID[x]||0)])}}const acoustic=!/EDM|House|Techno|Trance|Synthwave|Synth-Pop|Dubstep|Chiptune|Electronic|Future Bass|Drum & Bass/i.test(GN),counts={};for(const [x] of ok){const f=FAMOF(x);counts[f]=(counts[f]||0)+1}ok=ok.map(([x,v])=>[x,v/Math.pow(counts[FAMOF(x)],.40)*(acoustic&&INS[x][2]==='sy'?.55:1)*realismWeight(x,rn,used,reg)]);let t=ok.reduce((a,b)=>a+b[1],0)*H.rg(0,1);const tw=ok.reduce((a,b)=>a+b[1],0);const why=x=>{
+  if(keep.length)ok=keep}{const sg=GSIG&&(GSIG[rn]||GSIG[rn.replace(/2$/,'')]);if(sg){let fs=ok.filter(([x])=>sg.includes(FAMOF(x))&&!misfit(x,rn));if(!fs.length)fs=Object.keys(INS).filter(x=>!used.has(x)&&!NV.has(x)&&sg.includes(FAMOF(x))&&!misfit(x,rn)&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12).map(x=>{SRC[x]='genre signature';return[x,1]});if(fs.length)ok=fs}}{let f=ok.filter(([x])=>!misfit(x,rn));if(!f.length&&GFIT){const rf=ROLEFAM(rn);f=Object.keys(INS).filter(x=>!used.has(x)&&!isWind(x)&&!NV.has(x)&&fits(x)&&!misfit(x,rn)&&(!rf||rf.includes(FAMOF(x)))&&(rf||!['ebass','upright','synbass','bowbass','sub'].includes(FAMOF(x)))&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12).map(x=>{SRC[x]='genre family fallback';return[x,.5]})}if(f.length)ok=f}ok=ok.map(([x,v])=>[x,v*Math.pow(.35,AVOID[x]||0)*(FAV&&FAV.has(FAMOF(x))?4.5:1)*window.PBCProducer.instrument(INS[x][3],[...used].map(y=>INS[y][3]),XP,rn)]);if(XP?.amount){ok=ok.map(([x,v])=>[x,v*(window.PBCMusicians?.score(x,FAMOF(x),[...used],INS,reg,rn,pat,XP)||1)*window.PBCMusicians.sourceBias(x,INS[x][3],FAMOF(x),[...used].map(FAMOF),XP,rn,INS)]);}if(used.size&&[...used].filter(x=>INS[x]?.[2]==='ext').length>=2){const local=ok.filter(([x])=>INS[x][2]!=='ext');if(local.length)ok=local}if(!ok.length&&!REAL_ELECTRONIC){const pool=rn==='bass'?['jazzbass','swagbass','bassvi','sneaky']:rn==='pad'||rn==='pad2'?['strings','vla_sec','vc_sec','organ']:rn==='lead'||rn==='riff'||rn==='counter'?['grand','kawai','nylon','shiny_ac','eguitar','pianet','flute','cello']:['grand','kawai','nylon','shiny_ac','eguitar','pianet','harp','vibes'];ok=pool.filter(x=>realAuto(x)&&!used.has(x)&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=7).map(x=>{SRC[x]='recorded instrument casting before arrangement';return[x,1]})}if(!ok.length)return null;{const curated=ok.filter(([x])=>base.includes(x));if(curated.length)ok=curated;else {const fs=new Set(base.map(FAMOF));const related=ok.filter(([x])=>fs.has(FAMOF(x)));if(related.length)ok=related}}if(false&&ok.length<=2&&ok.some(([x])=>(AVOID[x]||0)>=1)){const fam=new Set(ok.map(([x])=>FAMOF(x))),ws=ok.map(o=>o[1]).sort((a,b)=>a-b),w0=ws[ws.length>>1]*.6,pool=new Set(Object.keys(INS).filter(x=>fam.has(FAMOF(x))));for(const x of pool){if(!INS[x]||ok.some(o=>o[0]===x)||used.has(x)||!realAuto(x)||isWind(x)||misfit(x,rn)||!(INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12))continue;SRC[x]='variety: role alternative';ok.push([x,w0*Math.pow(.35,AVOID[x]||0)])}}const acoustic=!/EDM|House|Techno|Trance|Synthwave|Synth-Pop|Dubstep|Chiptune|Electronic|Future Bass|Drum & Bass/i.test(GN),counts={};for(const [x] of ok){const f=FAMOF(x);counts[f]=(counts[f]||0)+1}ok=ok.map(([x,v])=>[x,v/Math.pow(counts[FAMOF(x)],.40)*(acoustic&&INS[x][2]==='sy'?.55:1)*realismWeight(x,rn,used,reg)]);let t=ok.reduce((a,b)=>a+b[1],0)*H.rg(0,1);const tw=ok.reduce((a,b)=>a+b[1],0);const why=x=>{
  if(CIRCUSFAM.has(FAMOF(x))&&!GENREINS.has(x)&&!(GSTRICT&&GSTRICT.has(FAMOF(x)))){
   const sub=ok.filter(([y])=>!CIRCUSFAM.has(FAMOF(y))).sort((p,q)=>q[1]-p[1])[0];
   if(sub){SRC[sub[0]]=(SRC[sub[0]]||'')+' (replacing '+x+': its family is not in this genre)';x=sub[0]}}
@@ -1072,7 +1146,7 @@ function blendG(W,seed,opt){const ids=Object.keys(W||{}).filter(k=>G[k]&&W[k]>0)
   draw=pick.bind(null,'x'),avg=f=>ids.reduce((a,k)=>a+wt(k)*f(G[k]),0),
   // a continuous setting comes from the genre that won its slot, jittered, not from the average of everything
   pin=(k,f,d)=>{const g=G[k];let v=f(g);if(v==null)v=avg(f);return v==null?d:v*(.85+.3*R())};
- const hg=pick('harm'),dg=pick('groove',k=>(G[k].grooves||[]).length&&(G[k].drumP??1)>0),ig=pick('ins'),tgx=pick('tempo'),mg=pick('master'),H0=G[hg],D0=dg?G[dg]:{kits:[],grooves:[],drumP:0},T0=G[tgx]||H0,M0=G[mg]||H0;
+ const hg=pick('harm'),ig=opt?.anchor&&ids.includes(opt.anchor)?opt.anchor:pick('ins'),dg=G[ig]?.grooves?.length?ig:pick('groove',k=>(G[k].grooves||[]).length&&(G[k].drumP??1)>0),tgx=ig,mg=ig,H0=G[hg],D0=dg?G[dg]:{kits:[],grooves:[],drumP:0},T0=G[tgx]||H0,M0=G[mg]||H0;
  const S={n:'',d:'',bpm:((dg&&R()<.5?D0:T0).bpm||H0.bpm).slice(),modes:{},sw:pin(dg||hg,g=>g.sw||0,0),sw16:pin(dg||hg,g=>g.sw16||0,0),lag:pin(dg||hg,g=>g.lag||1,1),push:pin(dg||hg,g=>g.push??.3,.3),color:H0.color,prog:H0.prog,melody:H0.melody,blue:H0.blue,
   kits:D0.kits,alias:D0.alias,grooves:D0.grooves,drumP:dg?(()=>{let w=0,v=0;for(const k of ids){const g=G[k];if(!(g.grooves||[]).length||!(g.drumP??1))continue;w+=wt(k);v+=wt(k)*(g.drumP??1)}return w>0?Math.min(1,v/w):1})():0,under:D0.under,fill:D0.fill,stop:D0.stop,drumEnter:D0.drumEnter,arc:avg(g=>g.arc?1:0)>=.5?1:0,pump:avg(g=>g.pump||0),fm:H0.fm||0,edm:H0.edm||D0.edm||null,
   roles:{},bands:[{}],mix:{},fx:{...(D0.fx||{}),...(H0.fx||{}),...(M0.fx||{})},master:{},bal:H0.bal,feelFrom:dg||hg,insFrom:ig};
@@ -1080,14 +1154,14 @@ function blendG(W,seed,opt){const ids=Object.keys(W||{}).filter(k=>G[k]&&W[k]>0)
  {const hm=H0.modes,ht=Object.values(hm).reduce((a,b)=>a+b,0);for(const m in hm)S.modes[m]=.7*hm[m]/ht;for(const k of ids){const g=G[k],t=Object.values(g.modes).reduce((a,b)=>a+b,0);for(const m in g.modes)S.modes[m]=(S.modes[m]||0)+.3*wt(k)*g.modes[m]/t}}
  const from={},gP=G[ig]||H0,band=gP.bands[Math.floor(R()*gP.bands.length)];for(const rn in band){if(!gP.roles[rn])continue;S.roles[rn]=gP.roles[rn];S.bands[0][rn]=band[rn];if(gP.mix&&gP.mix[rn])S.mix[rn]=gP.mix[rn]}from[ig||hg]=1;
  {const base=2+Math.round(Math.sqrt(ids.length)*1.3),want=clamp(Math.round(base+(R()<.5?-1:1)*Math.floor(R()*2.6)),3,7),order=['lead','keys','pulse','bass','pad','riff','counter','color'].sort(()=>R()-.5);
-  for(let guard=0;guard<24&&Object.keys(S.roles).length<want;guard++){const k=pick('ins',q=>q!=ig&&G[q].bands.some(b=>Object.keys(b).some(rn=>!S.roles[rn]&&G[q].roles[rn])));if(!k)break;const g=G[k],bd=g.bands[Math.floor(R()*g.bands.length)];
+  for(let guard=0;guard<0&&Object.keys(S.roles).length<want;guard++){const k=pick('ins',q=>q!=ig&&G[q].bands.some(b=>Object.keys(b).some(rn=>!S.roles[rn]&&G[q].roles[rn])));if(!k)break;const g=G[k],bd=g.bands[Math.floor(R()*g.bands.length)];
    const cands=order.filter(rn=>!S.roles[rn]&&bd[rn]&&g.roles[rn]);if(!cands.length)continue;const rn=cands[0];
    S.roles[rn]=g.roles[rn];S.bands[0][rn]=bd[rn];if(g.mix&&g.mix[rn])S.mix[rn]=g.mix[rn];from[k]=1}}
- const fg=pick('lead',k=>k!=ig&&G[k].roles.lead&&G[k].bands.some(b=>b.lead));if(fg&&R()<.25+.5*ST){const g=G[fg],bs=g.bands.filter(b=>b.lead);S.roles.lead=g.roles.lead;S.bands[0].lead=bs[Math.floor(R()*bs.length)].lead;from[fg]=1}
+ const fg=pick('lead',k=>k!=ig&&G[k].roles.lead&&G[k].bands.some(b=>b.lead));if(false&&fg){const g=G[fg],bs=g.bands.filter(b=>b.lead);S.roles.lead=g.roles.lead;S.bands[0].lead=bs[Math.floor(R()*bs.length)].lead;from[fg]=1}
  if(dg)for(const d of['kick','snare','hat','cym','tom','perc','drums'])if(D0.mix&&D0.mix[d])S.mix[d]=D0.mix[d];
  for(const key in MASTER){const mv=merge(MASTER,M0.master||{})[key];S.master[key]=typeof MASTER[key]=='number'?mv*.65+avg(g=>merge(MASTER,g.master||{})[key])*.35:mv}
  const shown=ids.filter(k=>from[k]||k==dg||k==hg);S.n=shown.slice(0,3).map(k=>G[k].n).join(' × ')+(shown.length>3?' +'+(shown.length-3):'');S.d='Blend of '+ids.map(k=>G[k].n+' '+Math.round(wt(k)*100)+'%').join(', ');
- S.fav=[...new Set([].concat(...Object.keys(from).map(k=>G[k].fav||[])))];S.parts=from;S.drumsFrom=dg;S.harmonyFrom=hg;S.slots={harm:hg,groove:dg,ins:ig||hg,tempo:tgx,master:mg,lead:fg||null};return S}
+ S.fav=[...new Set([].concat(...Object.keys(from).map(k=>G[k].fav||[])))];S.parts=from;S.drumsFrom=dg;S.harmonyFrom=hg;S.slots={harm:hg,groove:dg,ins:ig||hg,tempo:tgx,master:mg,lead:ig||hg};return S}
 /* ---------- the source library: thousands of public-domain pieces, loaded a chunk at a time ---------- */
 const LIBC={};let LIBI=null;const libBase=()=>(window.PBC_LIB||'lib/');
 async function libJSON(f){if(LIBC[f])return LIBC[f];const p=fetch(libBase()+f).then(r=>{if(!r.ok)throw new Error('library '+r.status);return r.json()});LIBC[f]=p;try{return await p}catch(e){delete LIBC[f];throw e}}
@@ -1426,7 +1500,7 @@ function expressEvents(ev,dr,P,o){const V=P.values,A=P.amount,boost=Math.max(0,A
  if(act==='lean')e.dt+=Math.min(12,6*en)*(bass?-1:1);
  if(act==='connect'){e.legato=1;e.leg2=1}
  if(act==='vibrato')e.expression=eround(clamp(e.expression*1.12,0,1.8));
- if(act==='bend'&&prev&&imp>.35){const distance=Math.min(r.kind==='guitar'?2:3,iv);e.slide=e.m+Math.sign(prev.m-e.m)*distance;e.slideT=.06+.035*distance+.018*boost}
+ if(act==='bend'&&prev&&imp>.35&&!e.songHook){const distance=Math.min(r.kind==='guitar'?2:3,iv);e.slide=e.m+Math.sign(prev.m-e.m)*distance;e.slideT=.06+.035*distance+.018*boost}
  if(act==='release'){e.d*=1-.08*Math.min(1,en);e.expression*=.82}
  if(act==='anticipate')e.dt-=Math.min(13,7*en);
  if(!mel&&!bass&&focusBeats.has(Math.round(e.B*2)))e.v=clamp(e.v*(1-.10*Math.min(1,en)*V.interaction/100),.05,1);
@@ -1757,7 +1831,7 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
   // 1. harmonizer: a second voice under the lead, nearest chord tone, never parallel,
   //    never closer than a minor third, 72% velocity, its own timing and tuning.
   const LD=ev.filter(e=>e.r.name===(XP.grammar?.role||'lead')&&!e.r.fx&&!e.sym&&!e.uni).sort((a,b)=>a.B-b.B);
-  if(LD.length&&(o.song||{}).harm!==0){
+  if(LD.length&&((o.song||{}).harm??0)>0){
    const reg=LD[0].r.reg||[40,90];let prev=null,prevLead=null,added=0;
    for(const e of LD){
     if(e.d<.75||e.v<.25||e.intentional||XP.amount>1&&e.phraseFocus!=null&&e.phraseFocus<.42)continue;
@@ -1903,7 +1977,7 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
    if(guard){for(const e of tl)e.m-=12*guard;
     for(const e of ev)if(e.mel===2&&e.m!=null&&e.r&&!e.r.fx){const lw=(INS[e.r.id]||[])[4];if(e.m-12*guard>=Math.max(Number.isFinite(lw)?lw:40,40))e.m-=12*guard}
     XP.tuneGuard={octaves:guard,median:ms[ms.length>>1]-12*guard}}}}
-  if((o.song||{}).fullHarmony??1){const T=ev.filter(e=>e.mel===1&&e.m!=null&&e.r&&!e.r.fx&&!e.uni&&!e.sym).sort((x,y)=>x.B-y.B);
+  if((o.song||{}).fullHarmony===1){const T=ev.filter(e=>e.mel===1&&e.m!=null&&e.r&&!e.r.fx&&!e.uni&&!e.sym).sort((x,y)=>x.B-y.B);
    if(T.length){const lead0=T[0].r;
     const mk=nm=>{if(roles[nm])return roles[nm];const r2={...lead0,name:nm,drift:(lead0.drift||0)+(nm=='harm'?-6:8),harmv:1};roles[nm]=r2;return r2};
     const HV=[mk('harm'),mk('harm2')],HARM=['keys','pulse','pad','pad2'].map(n=>roles[n]).filter(Boolean);
@@ -1986,6 +2060,7 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
  window.PBCMusicians?.proposeHuman(XP,ev,dr,FAMOF,INS,o,cAt,bbB);
  window.PBCMusicians.interplay(XP,ev,dr,{o,S,roles,cAt,scale,key,bbB,vEnd,vA,bpm,sw,INS});
  PBCArtistry.answer(XP,ev,{o,S,roles,cAt,scale,key,bbB,vEnd,vA,INS,R:rng(o.seed^0x0af34e2)});
+ window.PBCSongDirector.arrange(ev,dr,XP,{o,S,roles,cAt,scale,key,bbB,vEnd,vA,bpm,INS,group:GROUP});
  expressEvents(ev,dr,XP,o);
  window.PBCMusicians.pocket(XP,ev,dr,{S,bpm,sw,sw16,group:GROUP});
  if(XP.grammar){XP.grammar.renderedSuspensions=ev.filter(e=>e.intentional&&!e.uni&&!e.sym).length;XP.grammar.renderedHalos=ev.filter(e=>e.halo&&!e.uni&&!e.sym).length;}
@@ -1995,7 +2070,7 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
   // harmonised twice could end up with one voice or none. This runs after all of them and
   // tops up whatever is still short: every melody note ends with two chord tones sounding
   // beneath it, and a chord of at least three tones underneath that.
-  if((o.song||{}).fullHarmony??1){const T=ev.filter(e=>e.mel===1&&e.m!=null&&e.r&&!e.r.fx&&!e.uni&&!e.sym);
+  if((o.song||{}).fullHarmony===1){const T=ev.filter(e=>e.mel===1&&e.m!=null&&e.r&&!e.r.fx&&!e.uni&&!e.sym);
   if(T.length){const mk2=nm=>{if(roles[nm])return roles[nm];const b=T[0].r,r2={...b,name:nm,drift:(b.drift||0)+(nm=='harm'?-6:8),harmv:1};roles[nm]=r2;return r2};
    const H1=mk2('harm'),H2=mk2('harm2'),KY=['keys','pulse','pad','pad2'].map(n=>roles[n]).filter(Boolean);
    const low=r=>((INS[r.id]||[])[4]??40);let top=0,tc=0;
@@ -2053,7 +2128,7 @@ const notes=ev.map(e=>{const ux=UXc(e.r.name);if(ux.dyn!=null&&ux.dyn!=1)e={...e
  window.PBCMusicians.performHuman(notes,XP);
  window.PBCProducer.support(notes,XP,o);
  // Quiet chord voices, performed separately; never an added chorus effect.
- if(!o.mineOnly){const primary=notes.filter(n=>!n.r.fx&&!n.uni&&!n.sym&&!n.fill&&/^(lead|riff|color|counter)$/.test(n.r.name)&&!/^(bassU|synbass|b808|acid|perc)$/.test(n.r.kind)&&n.dur>=.14&&!n.opening&&PBCIntelligence.chords(n.r.id,FAMOF(n.r.id)));
+ if(!o.mineOnly&&o.song?.fullHarmony===1){const primary=notes.filter(n=>!n.r.fx&&!n.uni&&!n.sym&&!n.fill&&/^(lead|riff|color|counter)$/.test(n.r.name)&&!/^(bassU|synbass|b808|acid|perc)$/.test(n.r.kind)&&n.dur>=.14&&!n.opening&&PBCIntelligence.chords(n.r.id,FAMOF(n.r.id)));
  const extra=[],last=new Map(),previousVoicing=new Map(),limit=Math.min(160,Math.ceil(primary.length*1.25));
  for(const n of primary){if(extra.length>=limit||n.t+n.dur>L)continue;const rn=n.r.name,prior=last.get(rn);if(prior!=null&&n.t<prior-.025)continue;
  const I=INS[n.r.id],ch=cAt(n.B),pcs=ch?.pcs;if(!I||!pcs?.length)continue;
@@ -2286,7 +2361,7 @@ if((o.faith??.7)>=.985&&window.PBC_MINE_N>0&&!o.piece?.noAudio&&window.PBCSource
  console.log('[PromoMixer] original PCM only',p.title,n,sr);
  return {buffer:out,offset:voiceDelay,meta,piece:p};
 }
-let c,chosenSeed=o.seed,best=-Infinity;const Q=o.piece?.mine&&o.piece.noAudio?window.PBCQuality:null,choices=window.PBCRadioGate.seeds(o,arrangementOptions(o)),ranking=[];for(const seed of choices){if(choices.length>1)onStep('Evaluating human realism '+(ranking.length+1)+'/'+choices.length);const opts={...o,seed},trial0=compose(o.solo?{...opts,solo:null}:opts),trial=Q?Q.refine(trial0,opts):trial0,emotion=emotionalArrangementScore(trial,opts),quality=window.PBCQuality.evaluate(trial,opts),realism=humanRealismScore(trial),intelligence=PBCIntelligence.score(trial,opts,emotion,realism,quality,FAMOF),artistry=PBCArtistry.review(trial,opts,intelligence,emotion,choices.length>1),mathReview=window.PBCMath.score(trial,artistry.score),risk=window.PBCSamplePerformance.risk(trial,FAMOF),gate=window.PBCRadioGate.symbolic(trial,opts),value=.28*mathReview.score+.72*gate.score-35*risk;trial.meta.radioGate=gate;if(trial.meta.detail)trial.meta.detail.radioGate=gate;mathReview.instrumentExposureRisk=risk;mathReview.fixedAudit=window.PBCSamplePerformance.AUDIT;if(trial.meta.detail)trial.meta.detail.mathReview=mathReview;if(trial.meta.detail)trial.meta.detail.artistry=artistry;ranking.push({seed,gate,score:eround(value),realism:eround(realism),emotion,quality:quality?.score??null,intelligence,artistry:{...artistry,fingerprint:undefined}});if((gate.pass||o.mineOnly)&&value>best){best=value;c=trial;chosenSeed=seed;if(quality){c.meta.quality=quality;if(c.meta.detail)c.meta.detail.quality=quality}}if(choices.length>1)await yieldTask();if(c&&ranking.length>=8&&c.meta.radioGate?.score>=88&&c.meta.radioGate?.risk<.18)break}if(!c)throw Object.assign(Error("No candidate passed the radio composition guardrails: "+ranking.slice().sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.gate.reasons.join(", ")).join(" | ")),{retryAudio:true});o={...o,seed:chosenSeed};if(c.meta.detail){c.meta.detail.selection={candidates:ranking,chosenSeed,method:'radio guard v1: independent multiscale rejection plus geometric quality ranking; uncalibrated heuristic',training:PBCIntelligence.data,benchmark:PBCArtistry.benchmark};c.meta.detail.expression.version=4;c.meta.detail.selectedBlend=o.blend||null}if(o.song&&o.song.pump!=null)c.S={...c.S,pump:o.song.pump};if(o.mineOnly){for(const n of c.notes)n.skip=1;for(const h of c.hits)h.skip=1}
+let c,chosenSeed=o.seed,best=-Infinity;const Q=o.piece?.mine&&o.piece.noAudio?window.PBCQuality:null,choices=window.PBCRadioGate.seeds(o,arrangementOptions(o)),ranking=[];for(const seed of choices){if(choices.length>1)onStep('Evaluating human realism '+(ranking.length+1)+'/'+choices.length);const opts={...o,seed},trial0=compose(o.solo?{...opts,solo:null}:opts),trial=Q?Q.refine(trial0,opts):trial0,emotion=emotionalArrangementScore(trial,opts),quality=window.PBCQuality.evaluate(trial,opts),realism=humanRealismScore(trial),intelligence=PBCIntelligence.score(trial,opts,emotion,realism,quality,FAMOF),artistry=PBCArtistry.review(trial,opts,intelligence,emotion,choices.length>1),mathReview=window.PBCMath.score(trial,artistry.score),risk=window.PBCSamplePerformance.risk(trial,FAMOF),gate=window.PBCRadioGate.symbolic(trial,opts),songReview=window.PBCSongDirector.review(trial,opts),value=.15*mathReview.score+.25*gate.score+.60*songReview.score-35*risk;trial.meta.songReview=songReview;if(trial.meta.detail)trial.meta.detail.songReview=songReview;trial.meta.radioGate=gate;if(trial.meta.detail)trial.meta.detail.radioGate=gate;mathReview.instrumentExposureRisk=risk;mathReview.fixedAudit=window.PBCSamplePerformance.AUDIT;if(trial.meta.detail)trial.meta.detail.mathReview=mathReview;if(trial.meta.detail)trial.meta.detail.artistry=artistry;ranking.push({seed,gate,songReview,score:eround(value),realism:eround(realism),emotion,quality:quality?.score??null,intelligence,artistry:{...artistry,fingerprint:undefined}});if(((gate.pass&&songReview.pass)||o.mineOnly)&&value>best){best=value;c=trial;chosenSeed=seed;if(quality){c.meta.quality=quality;if(c.meta.detail)c.meta.detail.quality=quality}}if(choices.length>1)await yieldTask();if(c&&ranking.length>=8&&c.meta.radioGate?.score>=88&&c.meta.radioGate?.risk<.18&&c.meta.songReview?.score>=85)break}if(!c)throw Object.assign(Error("No candidate passed the radio composition guardrails: "+ranking.slice().sort((a,b)=>b.score-a.score).slice(0,3).map(x=>[...x.gate.reasons,...x.songReview.reasons].join(", ")).join(" | ")),{retryAudio:true});o={...o,seed:chosenSeed};if(c.meta.detail){c.meta.detail.selection={candidates:ranking,chosenSeed,method:'song director v1: recurring motif, foreground separation, structural return and independent anti-circus gates; heuristic',training:PBCIntelligence.data,benchmark:PBCArtistry.benchmark};c.meta.detail.expression.version=4;c.meta.detail.selectedBlend=o.blend||null}if(o.song&&o.song.pump!=null)c.S={...c.S,pump:o.song.pump};if(o.mineOnly){for(const n of c.notes)n.skip=1;for(const h of c.hits)h.skip=1}
 if(c.meta.detail?.expression?.realismHarmony){const h=c.meta.detail.expression.realismHarmony;h.byRole={};for(const n of c.notes)if(n.halo)h.byRole[n.r.name]=(h.byRole[n.r.name]||0)+1}if(c.meta.detail)c.meta.detail.finalInstrumentRehearsal=c.meta.detail.expression?.finalInstrumentRehearsal||window.PBCSamplePerformance.rehearse(c.notes,FAMOF,INS,o.L);const sourcePlan=PBCChannels.plan(c,o);if(o.mineBuf&&!sourcePlan.mine?.activeNotes)o={...o,mineBuf:null};const S=c.S,A=o.A||{},L=o.L,sr=44100,H=tools(rng(o.seed^0x51ed)),M2=merge(MASTER,S.master),FX=S.fx||{};{const g=o.song||{};if(g.width!=null)M2.side=g.width;if(g.warmth!=null)M2.sat=g.warmth;if(g.loud!=null)M2.loud=g.loud;if(g.air!=null)M2.air=g.air;if(g.glue!=null)M2.glue=[-8-20*g.glue,1+2.5*g.glue];const E=window.PBCExperience,rr=rng(o.seed^0x4951),lowPref=E.signal('num:low:1')-E.signal('num:low:2'),stereoPref=E.signal('num:stereo:1')-E.signal('num:stereo:2'),lowLearn=g.low??(rr()<clamp(.5+lowPref*.5,.2,.8)?-1.2:0);if(g.width==null&&rr()<clamp(.5+stereoPref*.5,.2,.8))M2.side=clamp((M2.side??1)*1.06,.6,1.6);M2.ueq=[['lowshelf',110,lowLearn],['peaking',450,g.lowmid||0],['peaking',1500,g.mid||0],['peaking',4000,g.presence||0],['highshelf',9000,g.high||0],['middip',clamp(((o.A&&o.A.f0)||150)*18,1100,3800),-(g.midDip??2)]];M2.monoHz=g.monoHz??130;M2.subHz=g.subHz??30;M2.endCap=g.endCap??0;M2.vW=g.vWeight??.65;M2.pocket=g.pocket??1;M2.drift=g.drift??2.6;M2.rr=g.rr??1;M2.stableBed=o.solo||globalThis.PBC_SOLO?0:(g.stableBed??(S.edm?.75:.28))}
  // load: each note's sample set (soft or hard layer), and the genre's kits
  const ART={flute:{s:'fl_stac',v:'fl_expvib'},fl_nv:{s:'fl_stac',v:'fl_expvib'},fl_expvib:{s:'fl_stac'},oboe:{s:'ob_stac',v:'ob_vib'},ob_vib:{s:'ob_stac'},clarinet:{s:'cl_stac'},bassoon:{s:'bsn_stac',v:'bsn_vib'},bsn_vib:{s:'bsn_stac'},tenorsax:{s:'tsax_st',v:'tsax_vib'},tsax_nv:{s:'tsax_st',v:'tsax_vib'},tsax_vib:{s:'tsax_st'},saxello:{s:'saxello_st'},saxello_nv:{s:'saxello_st'},trumpet:{s:'tpt_stac',v:'tpt_vib'},tpt_vib:{s:'tpt_stac'},trombone:{s:'tbn_stac',v:'tbn_vib'},tbn_vib:{s:'tbn_stac'},oldtbn:{s:'oldtbn_short',v:'oldtbn_vib'},oldtbn_vib:{s:'oldtbn_short'},horn:{s:'horn_stac'},tuba:{s:'tuba_stac'},violin:{s:'vln_solo_spic'},strings:{s:'vln_sec_spic'},vla_sec:{s:'vla_sec_spic'},vc_sec:{s:'vc_sec_spic'},cb_solo_arco:{s:'cb_solo_spic'},erhu:{s:'erhu_short'},rec_sop:{s:'rec_sop_st'},rec_alto:{s:'rec_alto_st'},rec_ten:{s:'rec_ten_st'},ocarina_s:{s:'ocarina_st'},harm20f_vib:{s:'harm20f_st'},harm20c:{},green_twang:{s:'green_stac'},black_twang:{s:'black_stac'},darkblack:{s:'darkblack_stac'},sneaky:{s:'sneaky_mute'},psaltery:{s:'psaltery_sp'},cithara_f:{s:'cithara_m'},dantranh:{v:'dantranh_vib'}},ARTON=(o.song||{}).art??1;
@@ -3253,7 +3328,7 @@ details.gfam[open]>summary::before{content:'▾'}
 })();
 </script>
 
-<script>window.PBC_VERSION="v214";window.PBC_BUILT="2026-11-30";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
+<script>window.PBC_VERSION="v215";window.PBC_BUILT="2026-11-30";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
 <script>
 /* ---------- your own music as source material ---------- */
 (function(){
