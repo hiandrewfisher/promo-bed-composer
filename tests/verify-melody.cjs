@@ -15,16 +15,22 @@ function read(len,seed){const vb=voice(len,22050,seed),d=vb.getChannelData(0),H=
   for(let s=0;s<25;s++){const pc=await P.pickPiece(4100+s*17,avoid,.5,gk);assert(pc,'no source tune for '+gk+' bed '+s);avoid.add(pc._i)}}
  console.log('ok  every bed gets a tune (8 genres x 25 consecutive beds)');
  // 2. melody in range, on top, harmonized, deterministic
- const chunk=JSON.parse(fs.readFileSync(path.join(root,'lib/c01.json')));let tune=0,harmonized=0,above=0,harm=0,tops=[],meds=[];
+ const chunk=JSON.parse(fs.readFileSync(path.join(root,'lib/c01.json')));let tune=0,harmonized=0,above=0,harm=0,tops=[],meds=[],twoH=0,chord3=0;
  for(let i=0;i<8;i++){const o={seed:700+i*53,piece:chunk[(i*13)%chunk.length],genre:'mix',blend:{soul:96,synthpop:83,indie:72},song:SONG,emotion:5,faith:.5,fidelity:.5,L:30,A:read(25.7,i+3)};
   const c=X.__H.compose(o);assert.equal(JSON.stringify(c.notes),JSON.stringify(X.__H.compose(o).notes),'composition not deterministic');
-  const ns=c.notes.filter(n=>!n.skip&&!n.r?.fx),t=ns.filter(n=>n.mel===1),h=ns.filter(n=>n.mel===2);
+  const ns=c.notes.filter(n=>!n.skip&&!n.r?.fx),t=ns.filter(n=>n.mel===1&&!n.uni&&!n.sym),h=ns.filter(n=>n.mel===2);
+  // every melody note carries two harmonies and sits over a chord of at least three tones
+  for(const m of t){const two=h.filter(x=>x.m<m.m&&Math.abs(x.B-m.B)<.13).length>=2;if(two)twoH++;
+   const pcs=new Set();for(const e of ns){if(e===m||e.mel===1)continue;if(e.B<=m.B+.08&&e.B+e.d>m.B+.02)pcs.add(((e.m%12)+12)%12)}
+   if(pcs.size>=3)chord3++}
   assert(t.length>=12,'bed '+i+' has only '+t.length+' melody notes');
   const ms=t.map(n=>n.m).sort((a,b)=>a-b);meds.push(ms[ms.length>>1]);tops.push(ms.at(-1));
   tune+=t.length;harm+=h.length;for(const m of t)if(h.some(x=>Math.abs(x.B-m.B)<.13&&m.m-x.m>=3&&m.m-x.m<=10))harmonized++;
   for(const x of h){const at=t.filter(m=>Math.abs(x.B-m.B)<.13);if(at.length&&x.m>Math.max(...at.map(m=>m.m)))above++}}
  const med=[...meds].sort((a,b)=>a-b)[meds.length>>1];
  assert(med<=69,'melody centred too high: median MIDI '+med);
+ assert(twoH/tune>=.85,'melody notes with two harmonies: '+(100*twoH/tune).toFixed(1)+'%, want >=85%');
+ assert(chord3/tune>=.95,'melody notes over a three-note chord: '+(100*chord3/tune).toFixed(1)+'%, want >=95%');
  assert(harmonized/tune>=.15,'melody barely harmonized: '+(harmonized/tune*100).toFixed(1)+'%');
  assert(above/Math.max(1,harm)<=.10,'harmony sits above the tune too often: '+above+'/'+harm);
  console.log('ok  melody median MIDI '+med+', '+(harmonized/tune*100).toFixed(0)+'% of melody notes harmonized, harmony above tune '+above+'/'+harm+', deterministic');

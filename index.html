@@ -651,6 +651,8 @@ const STRIP={mine:{pan:0,spread:0,hpf:0,verb:{t:'room',s:.05},pre:0,eq:[]},
  tom:{lvl:.6,spread:.6,hpf:60,verb:{t:'room',s:.15}},
  perc:{lvl:.5,pan:-.35,spread:.5,hpf:200,verb:{t:'room',s:.15}},
  sub:{lvl:.6,pan:0,hpf:22,lpf:140,comp:[-20,3,.01,.15]},
+ harm:{lvl:.5,pan:-.22,spread:.35,hpf:110,eq:[['p',3000,-1.5,1],['hs',9000,-1]],comp:[-21,2,.02,.22],sat:.05,verb:{t:'hall',s:.3},pre:.022,width:3},
+ harm2:{lvl:.42,pan:.26,spread:.35,hpf:110,eq:[['p',3000,-2,1],['hs',9000,-1.5]],comp:[-21,2,.02,.22],sat:.05,verb:{t:'hall',s:.34},pre:.026,width:4},
  fx:{lvl:.42,pan:0,hpf:60,verb:{t:'hall',s:.35},pre:.02},
  drums:{lvl:.62}};
 const MASTER={glue:[-20,1.6],sat:.12,ex:.07,side:1.08,air:1.5,tilt:0,lp:0,wow:0,vinyl:0,loud:-14};
@@ -1833,6 +1835,17 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
   {const mel=lines.get('mel'),melMed=mel&&mel.length?qs(mel.filter(e=>e.r.name.replace(/2$/,'')==='lead').length?mel.filter(e=>e.r.name.replace(/2$/,'')==='lead'):mel)(.5):null;
    if(SGt&&melMed!=null)for(const [f,arr] of lines){if(!f.startsWith('acc:'))continue;const q=qs(arr),lo=Math.max(...arr.map(e=>(INS[e.r.id]||[])[4]??0));let k=0;
     while(q(.5)-12*k>melMed-2&&q(0)-12*(k+1)>=lo-2&&q(0)-12*(k+1)>=40)k++;if(k)for(const e of arr){e.m-=12*k;moved++}placed[f]={octaves:k,median:q(.5)-12*k,under:melMed}}}
+  // Every bed has a melody, and the app now knows which line it is. Only beds built from an
+  // arrangement plan tagged their tune (mel=1); the rest put a line on the lead and never
+  // marked it, so the melody machinery -- the register guard, the phrasing, and above all the
+  // harmony -- skipped them entirely. That is also why a bed could sound as though it had no
+  // tune at all: nothing in the app treated one as such. The lead's own line is the melody;
+  // failing a lead, the highest line among the riff and counter parts is.
+  if(!ev.some(e=>e.mel===1)){const pick=nm=>{const r=roles[nm];if(!r)return null;const a=ev.filter(e=>e.r===r&&e.m!=null&&!e.uni&&!e.sym);return a.length>=6?a:null};
+   let line=pick('lead')||pick('lead2');
+   if(!line){let bs=-1;for(const nm of ['riff','counter']){const a=pick(nm);if(!a)continue;const mean=a.reduce((t,e)=>t+e.m,0)/a.length;if(mean>bs){bs=mean;line=a}}}
+   if(line){for(const e of line)e.mel=1;meta.melodyTagged={notes:line.length,role:line[0].r.name}}}
+
   // The tune sings where a voice would. "Too high pitch and whiny" was the standing
   // complaint, and the per-instrument placement above only guarantees the line is playable,
   // not that it sits in the register a singer would choose. If the tune's median still sits
@@ -1850,6 +1863,41 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
    if(guard){for(const e of tl)e.m-=12*guard;
     for(const e of ev)if(e.mel===2&&e.m!=null&&e.r&&!e.r.fx){const lw=(INS[e.r.id]||[])[4];if(e.m-12*guard>=Math.max(Number.isFinite(lw)?lw:40,40))e.m-=12*guard}
     XP.tuneGuard={octaves:guard,median:ms[ms.length>>1]-12*guard}}}}
+  if((o.song||{}).fullHarmony??1){const T=ev.filter(e=>e.mel===1&&e.m!=null&&e.r&&!e.r.fx&&!e.uni&&!e.sym).sort((x,y)=>x.B-y.B);
+   if(T.length){const lead0=T[0].r;
+    const mk=nm=>{if(roles[nm])return roles[nm];const r2={...lead0,name:nm,drift:(lead0.drift||0)+(nm=='harm'?-6:8),harmv:1};roles[nm]=r2;return r2};
+    const HV=[mk('harm'),mk('harm2')],HARM=['keys','pulse','pad','pad2'].map(n=>roles[n]).filter(Boolean);
+    const lo0=(INS[lead0.id]||[])[4]??40;
+    let v2=0,cn=0;
+    for(const n of T){const ch=cAt(n.B);if(!ch||!ch.pcs||!ch.pcs.length)continue;
+     let have=ev.reduce((a,e)=>a+(e.mel===2&&e.m!=null&&e.m<n.m&&Math.abs(e.B-n.B)<.13?1:0),0);
+     // two voices under the tune, chosen from the chord: a third or a sixth below where the
+     // chord offers one, otherwise the nearest chord tone between a minor third and an
+     // octave and a half below. Where the tune's own instrument cannot reach that low the
+     // keys carry the voice instead, so no melody note is left without two harmonies.
+     if(have<2){const used=new Set(),cands=[];
+      for(const pref of [3,4,8,9]){const m=n.m-pref;if(ch.pcs.includes(mod(m,12)))cands.push(m)}
+      for(let dd=3;dd<=18;dd++){const m=n.m-dd;if(ch.pcs.includes(mod(m,12)))cands.push(m)}
+      for(const e of ev)if(e.mel===2&&e.m!=null&&e.m<n.m&&Math.abs(e.B-n.B)<.13)used.add(e.m);
+      for(const m of cands){if(have>=2)break;if(used.has(m))continue;
+       const vi=have,alt=HARM[0],al=alt?INS[alt.id]||[]:[];
+       let r=null;
+       if(m>=lo0)r=HV[vi]||HV[0];
+       else if(alt&&m>=(al[4]??40))r=alt;
+       if(!r)continue;
+       if(ev.some(e=>e.r===r&&e.m===m&&Math.abs(e.B-n.B)<.06))continue;
+       ev.push({r,B:n.B,d:n.d,m,v:clamp(n.v*(vi?.30:.36),.05,1),dt:(n.dt||0)+(vi?6:-5),sc:0,mel:2});
+       used.add(m);have++;v2++}}
+     // the chord under the note: three of its tones must actually be sounding
+     const pcs=new Set();for(const e of ev){if(e===n||e.m==null||!e.r||e.r.fx||e.uni||e.sym||e.mel===1)continue;if(e.B<=n.B+.08&&e.B+e.d>n.B+.02)pcs.add(mod(e.m,12))}
+     if(pcs.size<3&&HARM.length){const r=HARM[0],rl=INS[r.id]||[],rlo=rl[4]??40,rhi=rl[5]??90,top=Math.min(n.m-3,rhi);
+      for(const pc of ch.pcs){if(pcs.size>=3)break;if(pcs.has(pc))continue;
+       let m=null;for(let k=top;k>=rlo;k--)if(mod(k,12)===pc){m=k;break}
+       if(m==null)continue;
+       if(ev.some(e=>e.r===r&&e.m===m&&Math.abs(e.B-n.B)<.06))continue;
+       ev.push({r,B:n.B,d:Math.max(n.d,1),m,v:clamp(n.v*.22,.05,1),dt:(n.dt||0)+4,sc:0,mel:0,chordFill:1});pcs.add(pc);cn++}}}
+    meta.fullHarmony={tuneNotes:T.length,harmonyVoices:v2,chordNotes:cn};}}
+
   {const tune=ev.filter(e=>e.mel===1&&e.m!=null&&e.r&&!e.r.fx),drop=new Set();let under=0,cut=0;
    for(const h of ev){if(h.mel!==2||h.m==null||!h.r)continue;const at=tune.filter(x=>Math.abs(x.B-h.B)<.13);if(!at.length)continue;const t=at.reduce((a,b)=>b.m>a.m?b:a);const lo=(INS[h.r.id]||[])[4]??0;
     while(h.m>=t.m-1&&h.m-12>=lo){h.m-=12;under++}while(t.m-h.m>12&&h.m+12<t.m-1)h.m+=12;if(h.m>=t.m-1){drop.add(h);cut++}}
@@ -1901,7 +1949,51 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
  expressEvents(ev,dr,XP,o);
  window.PBCMusicians.pocket(XP,ev,dr,{S,bpm,sw,sw16,group:GROUP});
  if(XP.grammar){XP.grammar.renderedSuspensions=ev.filter(e=>e.intentional&&!e.uni&&!e.sym).length;XP.grammar.renderedHalos=ev.filter(e=>e.halo&&!e.uni&&!e.sym).length;}
- const UXc=n=>o.ch&&(o.ch[n]||o.ch[n.replace(/2$/,'')])||{};const notes=ev.map(e=>{const ux=UXc(e.r.name);if(ux.dyn!=null&&ux.dyn!=1)e={...e,v:clamp(.55+(e.v-.55)*ux.dyn,.05,1)};const f=FEEL[e.r.kind]||FEEL.piano,b=swing(e.B)+ib,t=sec(b)+((f.lag*lagMul)+(ux.lean??(LEAN[e.r.name]||0))+f.jit*(ux.jit??1)*(.55+.3*XP.values.flexibility/100)*(.45*drift(e.r,e.B)+.35*H.g()))/1000+e.dt*(ux.strum??1)/1000,te=sec(swing(e.B+Math.max(.05,e.d))+ib);let dur=te-sec(b);if(e.legato)dur+=.045;else if(e.d<=.5&&!e.r.fx)dur*=.86;if(ux.len!=null)dur*=ux.len;return{...e,t:e.opening?0:Math.max(0,t),dur:Math.max(.05,dur)}}).filter(n=>n.t<L);
+ const UXc=n=>o.ch&&(o.ch[n]||o.ch[n.replace(/2$/,'')])||{};
+  // Last word on harmony. The pass that harmonises the tune runs before the register,
+  // mosquito and chord-cleanup passes, and those move and remove notes afterwards, so a note
+  // harmonised twice could end up with one voice or none. This runs after all of them and
+  // tops up whatever is still short: every melody note ends with two chord tones sounding
+  // beneath it, and a chord of at least three tones underneath that.
+  if((o.song||{}).fullHarmony??1){const T=ev.filter(e=>e.mel===1&&e.m!=null&&e.r&&!e.r.fx&&!e.uni&&!e.sym);
+  if(T.length){const mk2=nm=>{if(roles[nm])return roles[nm];const b=T[0].r,r2={...b,name:nm,drift:(b.drift||0)+(nm=='harm'?-6:8),harmv:1};roles[nm]=r2;return r2};
+   const H1=mk2('harm'),H2=mk2('harm2'),KY=['keys','pulse','pad','pad2'].map(n=>roles[n]).filter(Boolean);
+   const low=r=>((INS[r.id]||[])[4]??40);let top=0,tc=0;
+   for(const n of T){const ch=cAt(n.B);if(!ch||!ch.pcs||!ch.pcs.length)continue;
+    const below=[];for(const e of ev){if(e===e.r&&0)continue;
+     if(e!==n&&e.m!=null&&e.r&&!e.r.fx&&!e.uni&&!e.sym&&e.m<n.m&&Math.abs(e.B-n.B)<.13&&e.B+e.d>n.B+.02)below.push(e)}
+    const seen=new Set(below.filter(e=>e.mel===2).map(e=>e.m));let need=2-below.filter(e=>e.mel===2).length;
+    if(need>0){const cands=[];
+     for(const pref of[3,4,8,9,5,7,10,12]){const m=n.m-pref;if(ch.pcs.includes(mod(m,12))&&!seen.has(m))cands.push(m)}
+     for(let dd=3;dd<=18&&cands.length<6;dd++){const m=n.m-dd;if(ch.pcs.includes(mod(m,12))&&!seen.has(m)&&!cands.includes(m))cands.push(m)}
+     for(const m of cands){if(need<=0)break;
+      let r=null,mm=m;for(const cand of [H1,H2,...KY]){if(cand&&m>=low(cand)){r=cand;break}}
+      // a candidate below every instrument in the bed is taken an octave up instead, which
+      // keeps it a chord tone and still below the tune
+      if(!r){const up=m+12;if(up<=n.m-2)for(const cand of [H1,H2,...KY]){if(cand&&up>=low(cand)){r=cand;mm=up;break}}}
+      if(!r||seen.has(mm))continue;if(ev.some(e=>e.r===r&&e.m===mm&&Math.abs(e.B-n.B)<.06))continue;
+      ev.push({r,B:n.B,d:n.d,m:mm,v:clamp(n.v*(need>1?.34:.29),.05,1),dt:(n.dt||0)+(need>1?-5:6),sc:0,mel:2});
+      seen.add(mm);need--;top++}
+     // last resort: double a harmony already sounding at the octave. Two voices an octave
+     // apart are the same chord tone, so this can never sour the chord, and it means no
+     // melody note is left with a single voice under it.
+     if(need>0){const hb=below.filter(e=>e.mel===2).map(e=>e.m).sort((a,b)=>b-a);
+      for(const base of hb){if(need<=0)break;
+       for(const m2 of [base-12,base+12]){if(need<=0)break;if(m2>=n.m-2||seen.has(m2))continue;
+        let r=null;for(const cand of [H2,H1,...KY]){if(cand&&m2>=low(cand)){r=cand;break}}
+        if(!r)continue;if(ev.some(e=>e.r===r&&e.m===m2&&Math.abs(e.B-n.B)<.06))continue;
+        ev.push({r,B:n.B,d:n.d,m:m2,v:clamp(n.v*.26,.05,1),dt:(n.dt||0)+7,sc:0,mel:2});
+        seen.add(m2);need--;top++}}}}
+    // and a chord of three tones under the note
+    const pcs=new Set();for(const e of ev){if(e===n||e.m==null||!e.r||e.r.fx||e.uni||e.sym||e.mel===1)continue;if(e.B<=n.B+.08&&e.B+e.d>n.B+.02)pcs.add(mod(e.m,12))}
+    if(pcs.size<3&&KY.length){const r=KY[0],rl=INS[r.id]||[],rlo=rl[4]??40,rhi=Math.min(rl[5]??90,n.m-3);
+     for(const pc of ch.pcs){if(pcs.size>=3)break;if(pcs.has(pc))continue;
+      let m=null;for(let k=rhi;k>=rlo;k--)if(mod(k,12)===pc){m=k;break}
+      if(m==null)continue;if(ev.some(e=>e.r===r&&e.m===m&&Math.abs(e.B-n.B)<.06))continue;
+      ev.push({r,B:n.B,d:Math.max(n.d,1),m,v:clamp(n.v*.2,.05,1),dt:(n.dt||0)+4,sc:0,mel:0,chordFill:1});pcs.add(pc);tc++}}}
+   XP.harmonyTopUp={voices:top,chordNotes:tc};}}
+
+const notes=ev.map(e=>{const ux=UXc(e.r.name);if(ux.dyn!=null&&ux.dyn!=1)e={...e,v:clamp(.55+(e.v-.55)*ux.dyn,.05,1)};const f=FEEL[e.r.kind]||FEEL.piano,b=swing(e.B)+ib,t=sec(b)+((f.lag*lagMul)+(ux.lean??(LEAN[e.r.name]||0))+f.jit*(ux.jit??1)*(.55+.3*XP.values.flexibility/100)*(.45*drift(e.r,e.B)+.35*H.g()))/1000+e.dt*(ux.strum??1)/1000,te=sec(swing(e.B+Math.max(.05,e.d))+ib);let dur=te-sec(b);if(e.legato)dur+=.045;else if(e.d<=.5&&!e.r.fx)dur*=.86;if(ux.len!=null)dur*=ux.len;return{...e,t:e.opening?0:Math.max(0,t),dur:Math.max(.05,dur)}}).filter(n=>n.t<L);
  if(KITS[0]?.startsWith('pbc-')&&kitGroup(KITS[0])>=3&&groove){const pr=rng(o.seed^0x9103);for(let b=0;b<bbB;b+=.5){if(pr()<.38){const lane=pr()<.5?'bh':'bl';dr.push({n:lane,B:b,v:.22+pr()*.24})}}}
  XP.artistryPlayability=PBCArtistry.playable(notes,INS,FAMOF);
  performancePlan(notes,XP,o,bpm);
@@ -2176,7 +2268,13 @@ const CARVE={pad:{hpf:150,eq:[['p',2600,-3,.9]]},pad2:{hpf:180,eq:[['p',2600,-3,
 
  // master chain
  const crv=k=>{const cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=i/1023.5-1;cv[i]=Math.tanh(k*x+.05*x*x)/Math.tanh(k)}return cv};
- const M=C.createGain();M.gain.value=.85;const CB=C.createGain();CB.gain.value=1;CB.connect(M);const SINK=C.createGain(),PKS=[];if(full){
+ const M=C.createGain();M.gain.value=.85;const CB=C.createGain();CB.gain.value=1;CB.connect(M);const BUSD={music:{th:-20,ra:2.2,at:.012,re:.18,sat:.055},rhythm:{th:-15,ra:3.2,at:.004,re:.10,sat:.04},low:{th:-17,ra:2.6,at:.012,re:.12,sat:.07}};
+ const BUSES={},busOf=nb=>/^(kick|snare|hat|cym|tom|perc|drums)$/.test(nb)?'rhythm':/^(bass|sub)$/.test(nb)?'low':/^(fx|mech|mine)$/.test(nb)?null:'music';
+ const bus=g=>{if(!g)return CB;if(BUSES[g])return BUSES[g];const inp=C.createGain();if(!full){inp.connect(CB);return BUSES[g]=inp}
+  const d=BUSD[g],cp=C.createDynamicsCompressor();cp.threshold.value=d.th;cp.ratio.value=d.ra;cp.attack.value=d.at;cp.release.value=d.re;cp.knee.value=12;
+  const sum=C.createGain();inp.connect(cp);cp.connect(sum);
+  const ws=C.createWaveShaper();ws.curve=crv(2.2);ws.oversample='2x';const sg=C.createGain();sg.gain.value=d.sat;cp.connect(ws).connect(sg).connect(sum);
+  sum.connect(CB);return BUSES[g]=inp};const SINK=C.createGain(),PKS=[];if(full){
  // the voice's pocket: the centre (mid) channel dips around the voice's chest tone and its consonant band while it speaks
  if(A.act&&A.act.length&&!o.mineOnly){const h=A.actHop||.05,f1=clamp((A.f0||140)*2,170,520),n0=Math.ceil(L/.025)+1,cv=new Float32Array(n0);let e=0;for(let i=0;i<n0;i++){const tt=i*.025-c.offset,v=tt<0||tt>=A.len?0:A.act[Math.min(A.act.length-1,Math.floor(tt/h))]||0;e+=(v-e)*(v>e?.4:.08);cv[i]=Math.min(1,e*1.25)}
   for(const[f,g0,q]of[[f1,-2.5,1.1],[1000,-1.8,.6],[2700,-4.5,.7]]){const pk=C.createBiquadFilter();pk.type='peaking';pk.frequency.value=f;pk.Q.value=q;pk.gain.setValueCurveAtTime(cv.map(x=>g0*x*(M2.pocket??1)),0,L);PKS.push(pk)}}
@@ -2217,9 +2315,12 @@ const strip=(name,spec,toward)=>{const k=name;if(strips[k])return strips[k];cons
   if(full&&['pad','pad2','lead','counter','keys'].includes(name)){const eg=C.createGain();nd.connect(eg);nd=eg;EXPR.push([eg,name])}
   // sidechain pump: the beds breathe with the kick
   if(full&&S.pump&&['keys','pulse','pad','pad2','bass','sub','riff','color','counter'].includes(nb)){const pg=C.createGain();nd.connect(pg);nd=pg;PUMP.push([pg,name=='bass'?1:name=='pad'||name=='pad2'?1.25:.75])}
-  if(ux&&ux.comp!=null)st.comp=ux.comp>0?[-8-30*ux.comp,1.5+6*ux.comp,.01,.15]:null;if(st.comp){const cp=C.createDynamicsCompressor();cp.threshold.value=st.comp[0];cp.ratio.value=st.comp[1];cp.attack.value=st.comp[2];cp.release.value=st.comp[3];cp.knee.value=8;nd.connect(cp);nd=cp}
+  if(full){const CMP={keys:[-20,2,.02,.2],pulse:[-18,2.2,.012,.16],riff:[-18,2.5,.01,.15],pad:[-24,1.8,.05,.35],pad2:[-24,1.8,.05,.35],lead:[-20,2.2,.015,.18],counter:[-20,2,.02,.2],color:[-22,2,.02,.2],dbl:[-22,2,.02,.2],bass:[-22,3.5,.01,.12],sub:[-20,3,.01,.15],kick:[-18,4,.008,.1],snare:[-20,3,.005,.12],hat:[-24,2.5,.004,.06],cym:[-26,2,.01,.2],tom:[-20,3,.006,.12],perc:[-22,2.8,.004,.09],fx:[-24,2,.02,.2]},
+  SAT={keys:.05,pulse:.05,riff:.07,pad:.03,pad2:.03,lead:.06,counter:.05,color:.04,dbl:.04,bass:.12,sub:.05,kick:.06,snare:.07,tom:.05,perc:.04,hat:.02,cym:.02};
+  if(st.comp==null&&CMP[nb])st.comp=CMP[nb];if(st.sat==null&&SAT[nb])st.sat=SAT[nb]}
+ if(ux&&ux.comp!=null)st.comp=ux.comp>0?[-8-30*ux.comp,1.5+6*ux.comp,.01,.15]:null;if(st.comp){const cp=C.createDynamicsCompressor();cp.threshold.value=st.comp[0];cp.ratio.value=st.comp[1];cp.attack.value=st.comp[2];cp.release.value=st.comp[3];cp.knee.value=8;nd.connect(cp);nd=cp}
   if(st.sat){const sum=C.createGain(),ws=C.createWaveShaper(),sg=C.createGain();ws.curve=crv(2.6);ws.oversample='2x';sg.gain.value=st.sat*.8;nd.connect(sum);nd.connect(ws).connect(sg).connect(sum);nd=sum}
-  if(ux&&ux.chorus!=null)st.mod=ux.chorus>0?{t:(st.mod&&st.mod.t)||'chorus',d:ux.chorus,r:st.mod&&st.mod.r}:null;nd=modu(nd,st.mod);nd=haas(nd,st.width);if(full&&(o.song||{}).hrtf&&!/^(drums|perc|fx|mech|bass|sub)$/.test(nb)){const pz=C.createPanner();pz.panningModel='HRTF';pz.distanceModel='inverse';pz.refDistance=1;pz.rolloffFactor=0;const az=clamp(st.pan||0,-1,1)*1.15,ds=1+dp*2.5;pz.positionX.value=Math.sin(az)*ds;pz.positionY.value=.15;pz.positionZ.value=-Math.cos(az)*ds;nd.connect(pz);const hg=C.createGain();hg.gain.value=1.12;pz.connect(hg);nd=hg}nd.connect(toward||CB);
+  if(ux&&ux.chorus!=null)st.mod=ux.chorus>0?{t:(st.mod&&st.mod.t)||'chorus',d:ux.chorus,r:st.mod&&st.mod.r}:null;nd=modu(nd,st.mod);nd=haas(nd,st.width);if(full&&(o.song||{}).hrtf&&!/^(drums|perc|fx|mech|bass|sub)$/.test(nb)){const pz=C.createPanner();pz.panningModel='HRTF';pz.distanceModel='inverse';pz.refDistance=1;pz.rolloffFactor=0;const az=clamp(st.pan||0,-1,1)*1.15,ds=1+dp*2.5;pz.positionX.value=Math.sin(az)*ds;pz.positionY.value=.15;pz.positionZ.value=-Math.cos(az)*ds;nd.connect(pz);const hg=C.createGain();hg.gain.value=1.12;pz.connect(hg);nd=hg}nd.connect(toward||bus(busOf(nb)));
   if(full&&st.verb&&st.verb.s){
     // a melody sitting alone in the upper mids reads as thin and exposed;
     // distance (long pre-delay + a hall + a much bigger send) puts it in a room
@@ -2229,8 +2330,8 @@ const strip=(name,spec,toward)=>{const k=name;if(strips[k])return strips[k];cons
     pd.delayTime.value=Math.min(1.5, far?Math.max(st.pre||.015,.065):(st.pre||.015));
     const sg=C.createGain(),ep=c.meta.detail?.expression,depth=(ep?.values?.depth??50)/100,halo=/^(pad|pad2|counter|dbl)$/.test(name),focus=/^(lead|riff)$/.test(name);sg.gain.value=st.verb.s*(far?1.45:1)*(halo?1+.35*depth*(ep?.amount??1)/3:focus?1-.18*depth*(ep?.amount??1)/3:1);
     nd.connect(pd).connect(sg).connect(verb(ux?.space||((S.edm||['gated','spring'].includes(st.verb.t))?st.verb.t:(Object.keys(S.fx||{}).filter(k=>['room','hall','chamber','plate'].includes(k)).sort((a,b)=>(S.fx[b]||0)-(S.fx[a]||0))[0]||'room'))))}
-  if(full&&S.edm&&S.edm.ott&&S.edm.ott[nb]){const oc=C.createDynamicsCompressor();oc.threshold.value=-42;oc.ratio.value=12;oc.attack.value=.002;oc.knee.value=2;oc.release.value=.07;const oh=C.createBiquadFilter();oh.type='highshelf';oh.frequency.value=5000;oh.gain.value=0;const og=C.createGain();og.gain.value=S.edm.ott[nb];nd.connect(oc).connect(oh).connect(og).connect(toward||CB)}
-  if(false&&full&&name=='drums'){const pc=C.createDynamicsCompressor();pc.threshold.value=-32;pc.ratio.value=6;pc.attack.value=.003;pc.knee.value=4;pc.release.value=.09;const pg=C.createGain();pg.gain.value=.38;nd.connect(pc).connect(pg).connect(toward||CB)}
+  if(full&&S.edm&&S.edm.ott&&S.edm.ott[nb]){const oc=C.createDynamicsCompressor();oc.threshold.value=-42;oc.ratio.value=12;oc.attack.value=.002;oc.knee.value=2;oc.release.value=.07;const oh=C.createBiquadFilter();oh.type='highshelf';oh.frequency.value=5000;oh.gain.value=0;const og=C.createGain();og.gain.value=S.edm.ott[nb];nd.connect(oc).connect(oh).connect(og).connect(toward||bus(busOf(nb)))}
+  // the disabled parallel drum compressor is gone: the rhythm bus compresses the kit as a group
   if(full&&st.dly){const sg=C.createGain();sg.gain.value=st.dly;nd.connect(sg).connect(delay())}
   {const dk=C.createGain();dk.connect(inp);if(full&&DUCKD[nb])VDK.push([dk,DUCKD[nb]]);return strips[k]={inp:dk,st}}};
  const mixOf=n=>{const b=(S.mix||{})[n]??(S.mix||{})[n.replace(/2$/,'')],r=c.roles&&c.roles[n];if(r&&/^(syn|saw|acid|ss$)/.test(r.kind)){return merge(b||{},{lpf:6500,eq:[['p',2800,-4,1.1],['p',420,-1.8,.8]],comp:[-20,2.4,.025,.18],verb:{t:'room',s:.12}})}if(r&&r.kind=='pipe')return merge(b||{},{verb:{t:'hall',s:.46},pre:.035,eq:[['p',3200,-1.5,1],['hs',9000,-2]]});return b};
@@ -3099,7 +3200,7 @@ details.gfam[open]>summary::before{content:'▾'}
 })();
 </script>
 
-<script>window.PBC_VERSION="v208";window.PBC_BUILT="2026-11-29";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
+<script>window.PBC_VERSION="v209";window.PBC_BUILT="2026-11-29";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
 <script>
 /* ---------- your own music as source material ---------- */
 (function(){
