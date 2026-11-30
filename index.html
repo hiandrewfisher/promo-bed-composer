@@ -629,7 +629,7 @@ const PBCChannels=(()=>{
 function humanRealismScore(c){return window.PBCExperience.score(c.meta?.detail||{})}
 const misfit=(x,rn)=>!fits(x)||!roleOK(x,rn)||MISFIT.some(([g,r,i])=>g.test(GN)&&r.test(rn)&&i.test(x));
 function lineup(base,pat,H,used,reg,rn,allowFM,XP){{const kx=KEEP[rn]||KEEP[rn.replace(/2$/,'')];if(kx&&INS[kx]&&!used.has(kx)){WHY[rn]={source:'kept from the previous take'};return kx}}const NV=new Set([...Object.keys(INS).filter(x=>!realAuto(x)),'aj_sq','aj_saw','xp_sawpl',...[...NEVER].filter(x=>!isWind(x))]);base=base.filter(x=>!isWind(x));base=base.filter(x=>!NV.has(x)&&(allowFM||!FMKEYS.has(x)));if(!base.length)base=(ALT[rn]||[]).filter(x=>INS[x]&&!NV.has(x));if(base.some(x=>FAMOF(x)==='piano')&&!base.includes('meta_upright'))base=base.concat('meta_upright');const w=new Map();for(const x of base){if(!INS[x])continue;w.set(x,(w.get(x)||0)+1.6);const c=CATOF[x];if(c){for(const y of CATL[c])if(!w.has(y)&&fits(y)&&!NV.has(y)&&!isWind(y)&&(allowFM||!FMKEYS.has(y)))w.set(y,.45);if(SHORTPAT.has(pat)&&SHORTOF[c])for(const y of CATL[SHORTOF[c]]||[])if(!w.has(y)&&!NV.has(y)&&!isWind(y))w.set(y,.5)}}
- for(const y of goodFor(rn))if(!w.has(y)&&!NV.has(y)&&(allowFM||!FMKEYS.has(y)))w.set(y,.35);if(GFIT){const rf=ROLEFAM(rn),LOWF=['ebass','upright','synbass','bowbass','sub'];for(const x of Object.keys(INS)){if(w.has(x)||NV.has(x)||isWind(x)||!fits(x)||(!allowFM&&FMKEYS.has(x)))continue;const f=FAMOF(x);if(rf?!rf.includes(f):LOWF.includes(f))continue;w.set(x,INS[x][2]==='ext'?.65:.65)}}const SRC={};for(const x of base)SRC[x]='genre band list';for(const[x,v]of w)if(!SRC[x])SRC[x]=goodFor(rn).includes(x)?'genre fit pool':v==.45?'genre-family library pick':'same-family sibling';let ok=[...w].filter(([x])=>!NV.has(x)&&!used.has(x)&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12);{const sg=GSIG&&(GSIG[rn]||GSIG[rn.replace(/2$/,'')]);if(sg){let fs=ok.filter(([x])=>sg.includes(FAMOF(x))&&!misfit(x,rn));if(!fs.length)fs=Object.keys(INS).filter(x=>!used.has(x)&&!NV.has(x)&&sg.includes(FAMOF(x))&&!misfit(x,rn)&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12).map(x=>{SRC[x]='genre signature';return[x,1]});if(fs.length)ok=fs}}{let f=ok.filter(([x])=>!misfit(x,rn));if(!f.length&&GFIT){const rf=ROLEFAM(rn);f=Object.keys(INS).filter(x=>!used.has(x)&&!isWind(x)&&!NV.has(x)&&fits(x)&&!misfit(x,rn)&&(!rf||rf.includes(FAMOF(x)))&&(rf||!['ebass','upright','synbass','bowbass','sub'].includes(FAMOF(x)))&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12).map(x=>{SRC[x]='genre family fallback';return[x,.5]})}if(f.length)ok=f}ok=ok.map(([x,v])=>[x,v*Math.pow(.35,AVOID[x]||0)*(FAV&&FAV.has(FAMOF(x))?4.5:1)*window.PBCProducer.instrument(INS[x][3],[...used].map(y=>INS[y][3]),XP,rn)]);if(XP?.amount){ok=ok.map(([x,v])=>[x,v*(window.PBCMusicians?.score(x,FAMOF(x),[...used],INS,reg,rn,pat,XP)||1)*window.PBCMusicians.sourceBias(x,INS[x][3],FAMOF(x),[...used].map(FAMOF),XP,rn,INS)]);}if(used.size&&[...used].filter(x=>INS[x]?.[2]==='ext').length>=2){const local=ok.filter(([x])=>INS[x][2]!=='ext');if(local.length)ok=local}if(!ok.length&&!REAL_ELECTRONIC){const pool=rn==='bass'?['jazzbass','dbpizz2','bassvi','sneaky']:rn==='pad'||rn==='pad2'?['strings','vla_sec','vc_sec','organ']:rn==='lead'||rn==='riff'||rn==='counter'?['grand','steinway','kawai','nylon','shiny_ac','eguitar','wurli','cp80','flute','cello','violin']:['grand','steinway','kawai','nylon','shiny_ac','eguitar','wurli','cp80','harp','vibes'];ok=pool.filter(x=>realAuto(x)&&!used.has(x)&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=7).map(x=>{SRC[x]='recorded instrument casting before arrangement';return[x,1]})}if(!ok.length)return null;if(ok.length<=2&&ok.some(([x])=>(AVOID[x]||0)>=1)){const fam=new Set(ok.map(([x])=>FAMOF(x))),ws=ok.map(o=>o[1]).sort((a,b)=>a-b),w0=ws[ws.length>>1]*.6,pool=new Set([...goodFor(rn),...Object.keys(INS).filter(x=>fam.has(FAMOF(x)))]);for(const x of pool){if(!INS[x]||ok.some(o=>o[0]===x)||used.has(x)||!realAuto(x)||isWind(x)||misfit(x,rn)||!(INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12))continue;SRC[x]='variety: role alternative';ok.push([x,w0*Math.pow(.35,AVOID[x]||0)])}}const acoustic=!/EDM|House|Techno|Trance|Synthwave|Synth-Pop|Dubstep|Chiptune|Electronic|Future Bass|Drum & Bass/i.test(GN),counts={};for(const [x] of ok){const f=FAMOF(x);counts[f]=(counts[f]||0)+1}ok=ok.map(([x,v])=>[x,v/Math.pow(counts[FAMOF(x)],.40)*(acoustic&&INS[x][2]==='sy'?.55:1)*realismWeight(x,rn,used,reg)]);let t=ok.reduce((a,b)=>a+b[1],0)*H.rg(0,1);const tw=ok.reduce((a,b)=>a+b[1],0);const why=x=>{WHY[rn]={source:SRC[x],sig:(GSIG&&(GSIG[rn]||GSIG[rn.replace(/2$/,'')])||null),gsig:!!GSIG,candidates:ok.length,share:+((ok.find(o=>o[0]==x)||[0,0])[1]/tw).toFixed(3),eligibleFamilies:Object.keys(counts).length,eligibleBySource:ok.reduce((a,[k])=>(a[INS[k][2]]=(a[INS[k][2]]||0)+1,a),{}),recentPenalty:AVOID[x]||0,musician:window.PBCMusicians?.owner(FAMOF(x))[0],sourceBank:window.PBCMusicians?.source(x)};return x};for(const[x,v]of ok){t-=v;if(t<=0)return why(x)}return why(ok[ok.length-1][0])}
+ for(const y of goodFor(rn))if(!w.has(y)&&!NV.has(y)&&(allowFM||!FMKEYS.has(y)))w.set(y,.35);if(GFIT){const rf=ROLEFAM(rn),LOWF=['ebass','upright','synbass','bowbass','sub'];for(const x of Object.keys(INS)){if(w.has(x)||NV.has(x)||isWind(x)||!fits(x)||(!allowFM&&FMKEYS.has(x)))continue;const f=FAMOF(x);if(rf?!rf.includes(f):LOWF.includes(f))continue;w.set(x,INS[x][2]==='ext'?.65:.65)}}const SRC={};for(const x of base)SRC[x]='genre band list';for(const[x,v]of w)if(!SRC[x])SRC[x]=goodFor(rn).includes(x)?'genre fit pool':v==.45?'genre-family library pick':'same-family sibling';let ok=[...w].filter(([x])=>!NV.has(x)&&!used.has(x)&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12);{const sg=GSIG&&(GSIG[rn]||GSIG[rn.replace(/2$/,'')]);if(sg){let fs=ok.filter(([x])=>sg.includes(FAMOF(x))&&!misfit(x,rn));if(!fs.length)fs=Object.keys(INS).filter(x=>!used.has(x)&&!NV.has(x)&&sg.includes(FAMOF(x))&&!misfit(x,rn)&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12).map(x=>{SRC[x]='genre signature';return[x,1]});if(fs.length)ok=fs}}{let f=ok.filter(([x])=>!misfit(x,rn));if(!f.length&&GFIT){const rf=ROLEFAM(rn);f=Object.keys(INS).filter(x=>!used.has(x)&&!isWind(x)&&!NV.has(x)&&fits(x)&&!misfit(x,rn)&&(!rf||rf.includes(FAMOF(x)))&&(rf||!['ebass','upright','synbass','bowbass','sub'].includes(FAMOF(x)))&&INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12).map(x=>{SRC[x]='genre family fallback';return[x,.5]})}if(f.length)ok=f}ok=ok.map(([x,v])=>[x,v*Math.pow(.35,AVOID[x]||0)*(FAV&&FAV.has(FAMOF(x))?4.5:1)*window.PBCProducer.instrument(INS[x][3],[...used].map(y=>INS[y][3]),XP,rn)]);if(XP?.amount){ok=ok.map(([x,v])=>[x,v*(window.PBCMusicians?.score(x,FAMOF(x),[...used],INS,reg,rn,pat,XP)||1)*window.PBCMusicians.sourceBias(x,INS[x][3],FAMOF(x),[...used].map(FAMOF),XP,rn,INS)]);}if(used.size&&[...used].filter(x=>INS[x]?.[2]==='ext').length>=2){const local=ok.filter(([x])=>INS[x][2]!=='ext');if(local.length)ok=local}if(!ok.length&&!REAL_ELECTRONIC){const pool=rn==='bass'?['jazzbass','dbpizz2','bassvi','sneaky']:rn==='pad'||rn==='pad2'?['strings','vla_sec','vc_sec','organ']:rn==='lead'||rn==='riff'||rn==='counter'?['grand','steinway','kawai','nylon','shiny_ac','eguitar','wurli','cp80','flute','cello','violin']:['grand','steinway','kawai','nylon','shiny_ac','eguitar','wurli','cp80','harp','vibes'];ok=pool.filter(x=>realAuto(x)&&!used.has(x)&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=7).map(x=>{SRC[x]='recorded instrument casting before arrangement';return[x,1]})}if(!ok.length)return null;if(ok.length<=2&&ok.some(([x])=>(AVOID[x]||0)>=1)){const fam=new Set(ok.map(([x])=>FAMOF(x))),ws=ok.map(o=>o[1]).sort((a,b)=>a-b),w0=ws[ws.length>>1]*.6,pool=new Set(Object.keys(INS).filter(x=>fam.has(FAMOF(x))));for(const x of pool){if(!INS[x]||ok.some(o=>o[0]===x)||used.has(x)||!realAuto(x)||isWind(x)||misfit(x,rn)||!(INS[x][5]-INS[x][4]>=12&&Math.min(INS[x][5],reg[1]+12)-Math.max(INS[x][4],reg[0]-12)>=12))continue;SRC[x]='variety: role alternative';ok.push([x,w0*Math.pow(.35,AVOID[x]||0)])}}const acoustic=!/EDM|House|Techno|Trance|Synthwave|Synth-Pop|Dubstep|Chiptune|Electronic|Future Bass|Drum & Bass/i.test(GN),counts={};for(const [x] of ok){const f=FAMOF(x);counts[f]=(counts[f]||0)+1}ok=ok.map(([x,v])=>[x,v/Math.pow(counts[FAMOF(x)],.40)*(acoustic&&INS[x][2]==='sy'?.55:1)*realismWeight(x,rn,used,reg)]);let t=ok.reduce((a,b)=>a+b[1],0)*H.rg(0,1);const tw=ok.reduce((a,b)=>a+b[1],0);const why=x=>{WHY[rn]={source:SRC[x],sig:(GSIG&&(GSIG[rn]||GSIG[rn.replace(/2$/,'')])||null),gsig:!!GSIG,candidates:ok.length,share:+((ok.find(o=>o[0]==x)||[0,0])[1]/tw).toFixed(3),eligibleFamilies:Object.keys(counts).length,eligibleBySource:ok.reduce((a,[k])=>(a[INS[k][2]]=(a[INS[k][2]]||0)+1,a),{}),recentPenalty:AVOID[x]||0,musician:window.PBCMusicians?.owner(FAMOF(x))[0],sourceBank:window.PBCMusicians?.source(x)};return x};for(const[x,v]of ok){t-=v;if(t<=0)return why(x)}return why(ok[ok.length-1][0])}
 /* ---------- genre blueprints ---------- */
 // mix strips: lvl, pan, spread (pitch-to-pan), hpf, lpf, eq [[type f gain q]], comp [thr ratio att rel], sat, mod {t,r,d}, width (Haas ms), verb {t,s}, dly (send), pre (pre-delay)
 const STRIP={mine:{pan:0,spread:0,hpf:0,verb:{t:'room',s:.05},pre:0,eq:[]},
@@ -1299,12 +1299,23 @@ function arrangePlan(piece,F,S,R,H,ctx,mode){
    for(let i=0;i<nh.length;i++)nh[i].d=Math.max(.25,Math.min((nh[i+1]?nh[i+1].o:hookLen)-nh[i].o,2)*.92);hk=nh;straightOut=false}}
  const fitNote=(rel,B,strong)=>{const ct=ctOf(chAt(B));if(strong){if(ct.includes(mod(rel,12)))return rel;for(const dd of[1,-1,2,-2,3,-3])if(ct.includes(mod(rel+dd,12)))return rel+dd}if(sc.includes(mod(rel,12)))return rel;return fromDeg(deg(rel))};
  const place=(at,notes,ending)=>notes.map((n,i)=>{const B=at+n.o,strong=Math.abs(mod(B,2))<1e-6||n.d>=1;let rel=fitNote(n.rel,B,strong);if(ending&&i==notes.length-1){const ct=ctOf(chAt(B));let bb=rel,bd=99;for(let k=-7;k<=7;k++){const r2=rel+k;if(mod(r2,12)==0||(ct.includes(mod(r2,12))&&mod(r2-0,12)==(isMin?3:4))){if(Math.abs(k)<bd){bd=Math.abs(k);bb=r2}}}rel=bb}return{B,d:n.d,rel}});
- // the answer: the same rhythm, its second half moved by a step (sequence) and resolved
- const answer=hk.map(n=>({...n,rel:n.o>=hookLen/2?fromDeg(deg(n.rel)+(F>=.6?0:H.pick([-1,1,2]))):n.rel}));
+ const hookStarts=[];for(let at=0;at<bbB-2-1e-6;at+=hookLen)hookStarts.push(at);
+ const fixPitch=(o,rel)=>{let best=rel,bs=-1e9;for(let k=-2;k<=2;k++){const cand=fromDeg(deg(rel)+k);let sc2=0;
+  for(const at of hookStarts){const B=at+o;if(B>=bbB-2-1e-6)continue;if(ctOf(chAt(B)).includes(mod(cand,12)))sc2++}
+  sc2-=Math.abs(k)*.34;if(sc2>bs){bs=sc2;best=cand}}return best};
+ hk=hk.map(n=>({...n,rel:fixPitch(n.o,n.rel)}));
+ // the variation changes only its tail, so even it opens with the figure the ear already knows
+ const tail=Math.max(1,Math.min(2,hk.length-2));
+ const answer=hk.map((n,i)=>i<hk.length-tail?n:({...n,rel:fromDeg(deg(n.rel)+(F>=.6?-1:H.pick([-2,-1,1])))}));
+ // the figure as written: no refitting, so a statement is identical to the last one
+ const placeFixed=(at,notes,ending)=>notes.map((n,i)=>{const B=at+n.o;let rel=n.rel;
+  if(ending&&i===notes.length-1){const ct=ctOf(chAt(B));let bb=rel,bd=99;
+   for(let k=-7;k<=7;k++){const r2=rel+k;if(mod(r2,12)==0||(ct.includes(mod(r2,12))&&mod(r2,12)==(isMin?3:4))){if(Math.abs(k)<bd){bd=Math.abs(k);bb=r2}}}rel=bb}
+  return{B,d:n.d,rel}});
  const mel=[];
- // the hook from the first downbeat to the cadence: statement, answer, statement, the answer sequenced up
- // a step -- a song from bar one, not a pad waiting for the read to finish
- {const raised=answer.map(n=>({...n,rel:n.o>=hookLen/2?fromDeg(deg(n.rel)+1):n.rel}));for(let at=0,k=0;at<bbB-2-1e-6;at+=hookLen,k++){const body=(k%4===3?raised:k%2?answer:hk).filter(n=>at+n.o<bbB-2-1e-6);const placed=place(at,body,k%2==1||at+hookLen>=bbB-2);for(const q of placed)q.hk=1;mel.push(...placed)}}
+ for(let at=0,k=0;at<bbB-2-1e-6;at+=hookLen,k++){const last=at+hookLen>=bbB-2-1e-6;
+  const body=(k%4===2?answer:hk).filter(n=>at+n.o<bbB-2-1e-6);
+  const placed=placeFixed(at,body,last);for(const q of placed)q.hk=1;mel.push(...placed)}
  const harm=[];if(F<.95)for(const m of mel){if(m.d<.5)continue;const ct=ctOf(chAt(m.B));let r1=null;for(const dk of[-2,-5]){const r2=fromDeg(deg(m.rel)+dk);if(ct.includes(mod(r2,12))){r1=r2;break}}if(r1==null)continue;harm.push({B:m.B,d:m.d,rel:r1});if(m.B>=liftBar&&m.d>=.75)for(const dk of[-2,-3]){const r3=fromDeg(deg(r1)+dk);if(ct.includes(mod(r3,12))&&mod(r3-r1,12)!==0&&mod(r3-m.rel,12)!==0){harm.push({B:m.B,d:m.d,rel:r3,v2:1});break}}}
  return{mel,harm,chords,bass:null,p0,chAt,barB,triple,compound:straightOut,loop:'phrases',hookLen,secs,secAt}}
 
@@ -1431,7 +1442,7 @@ function emotionalClock(bl,ib,bb,vEnd,P,S){const time=b=>b*bl;time.inverse=t=>t/
 
 /* ---------- composer: source composition + voice analysis + genre blueprint ---------- */
 function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=tools(R),S={...vary(o.blend?blendG(plan?.weights||o.blend,o.seed,{style:(o.song||{}).blendStyle,avoidGenres:o.avoidGenres,anchor:plan?.anchor}):G[o.genre]||G.indie,o)},A=o.A,L=o.L,ev=[],dr=[],SWEEPS=[],meta={genre:S.n};let LIFT=null;const XP=window.PBCMusicians.chooseMood(window.PBCProducer.profile(o,expressionContext(o,S),plan),o,S);XP.creative.genre.slots=S.slots||{harm:o.genre,groove:o.genre,ins:o.genre};S.modes={...S.modes};
- const autoFull=((o.seed>>>0)%7)/6,underFull=clamp((o.song||{}).underFull??(electronicPolicy(o)?.78+.12*autoFull:.54+.18*autoFull),0,1),afterFull=clamp((o.song||{}).afterFull??(.94+.06*(1-autoFull)),0,1),retain=(B,salt,base=0)=>{const h=Math.imul(Math.round(B*16)+1,0x9e3779b1)^Math.imul(salt+1,0x85ebca6b)^(o.seed>>>0);return (Math.imul(h^(h>>>16),0x45d9f3b)>>>0)/4294967296<base+(1-base)*underFull};
+ const autoFull=((o.seed>>>0)%7)/6,underFull=clamp((o.song||{}).underFull??(electronicPolicy(o)?.78+.12*autoFull:.54+.18*autoFull),0,1),afterFull=clamp((o.song||{}).afterFull??(.94+.06*(1-autoFull)),0,1),retain=(B,salt,base=0,cycle=0)=>{const q=cycle?mod(Math.round(B*16),Math.round(cycle*16)):Math.round(B*16);const h=Math.imul(q+1,0x9e3779b1)^Math.imul(salt+1,0x85ebca6b)^(o.seed>>>0);return (Math.imul(h^(h>>>16),0x45d9f3b)>>>0)/4294967296<base+(1-base)*underFull};
  // source: a public-domain score, or an original progression and hook
  let piece=o.piece||null;
  const F=clamp(o.faith??(piece?.7:0),0,1);const shiftMode=!!piece&&piece.mode=='maj'&&(S.modes.min||0)>0&&(!S.modes.maj||F<.5&&R()<(.5-F)*1.1*(S.modes.min||0)/Object.values(S.modes).reduce((a,b)=>a+b,0));
@@ -1498,7 +1509,7 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
  /* Real recorded kit policy: no auto-generated or drum-machine percussion in acoustic arrangements. */ if(!o.song?.kit){const allowed=k=>!EXTRA_KITS.includes(k)&&(REAL_ELECTRONIC||['studio','pi','hand','orch','tabla','efx'].includes(k));KITS=KITS.filter(allowed);if(!KITS.length)KITS=['studio'];for(const g of ['k','s','h'])if(!allowed(KITFOR[g]))delete KITFOR[g]}else if(EXTRA_KITS.includes(o.song.kit))for(const g of ['k','s','h'])delete KITFOR[g];
  const lead=roles.lead,R1=roles.riff;
  const HARM=['keys','pulse','pad','pad2'].filter(n=>roles[n]),H1=HARM[0],H2=HARM[1];
- const gate=(r,B)=>{const st=sect(B),sk=SEC(B),wall=S.edm&&S.edm.wall&&(st=='post'||sk=='lift'||r.name=='pad'&&((S.edm.uni||{}).pad||0)>=3);if(!r.keep&&HARM.includes(r.name)&&r.name!==H1&&!wall&&(!(st=='post'||sk=='pre'||sk=='lift'||st=='voice'&&underFull>=.75)||r.name!==H2))return false;if((r.name=='color'||r.name=='dbl')&&(SP&&F>=.5||st!='post'&&!(st=='voice'&&underFull>=.75)))return false;if(SP&&!r.keep&&(r.name=='riff'||r.name=='counter'))return false;if(st=='intro')return r.name===H1||r.name=='bass'||r.name=='pad';if(bbB>=48&&r.enter&&B>=0&&B<Math.min(r.enter*4,postB-4))return false;if(S.stop&&B>=postB-1&&B<postB&&r.name!='pad')return false;if(r.name=='lead'||r.name=='color')return st!='voice'||retain(B,11);if(st=='voice'&&!r.keep&&(r.name=='riff'||r.name=='counter'))return retain(B,12);return true};
+ const gate=(r,B)=>{const st=sect(B),sk=SEC(B),wall=S.edm&&S.edm.wall&&(st=='post'||sk=='lift'||r.name=='pad'&&((S.edm.uni||{}).pad||0)>=3);if(!r.keep&&HARM.includes(r.name)&&r.name!==H1&&!wall&&(!(st=='post'||sk=='pre'||sk=='lift'||st=='voice'&&underFull>=.75)||r.name!==H2))return false;if((r.name=='color'||r.name=='dbl')&&(SP&&F>=.5||st!='post'&&!(st=='voice'&&underFull>=.75)))return false;if(SP&&!r.keep&&(r.name=='riff'||r.name=='counter'))return false;if(st=='intro')return r.name===H1||r.name=='bass'||r.name=='pad';if(bbB>=48&&r.enter&&B>=0&&B<Math.min(r.enter*4,postB-4))return false;if(S.stop&&B>=postB-1&&B<postB&&r.name!='pad')return false;if(r.name=='lead'||r.name=='color')return st!='voice'||retain(B,11,0,8);if(st=='voice'&&!r.keep&&(r.name=='riff'||r.name=='counter'))return retain(B,12,0,4);return true};
  const N=(r,B,d,m,base,x={})=>{if(!r||m==null||!x.force&&!gate(r,B))return;const st=sect(B);let v=base*I(B)*acc(B,x.acc)*(1+.04*H.g());ev.push({r,B,d,m:Math.round(m),v:clamp(v,.05,1),dt:x.dt||0,sc:x.scoop||0,mel:x.mel||0})};
  const SPREADK={brass:2.6,reed:2.6,pipe:2.4,ss:2.6,rd:2.6,tb:2.4,solo:2.4,bow:3.2,ens:3.0,guitar:1.8,pluck:1.8,harp:1.5,piano:1.0,epiano:1.0,organ:.5,mallet:.9,synpad:1.2,saw:1.0,synlead:1.0,synbrass:1.4,synth:1.0,stac:.7};
  const strum=(r,B,d,v,base,dir,spread)=>{const kf=SPREADK[r.kind]??1,sp=spread*kf;v.forEach((m,i)=>N(r,B,d,m,base*(dir>0?.92+.08*i/v.length:1-.06*i/v.length),{dt:(dir>0?i:v.length-1-i)*sp+H.rg(-3,3)}))};
@@ -1591,9 +1602,17 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
  const hk={cell:H.pick(slow?CELLS.slice(0,4):CELLS),A:H.pick(SHAPES)};hk.B=hk.A.map((x,i,a)=>i==a.length-1?a[0]-1:i==a.length-2?a[0]:x);
  const blueP=S.blue??.05,blue=(r,B,m)=>{if(minorish||!H.ch(blueP))return;const rl=mod(m-key,12),g=rl==4?m-1:rl==7?m-1:rl==0?m-2:null;if(g!=null)N(r,B-.1,.1,g,.32,{force:1})};
  function riff(r,B0,B1,o={}){const lr=near(key,r.reg[0]+2,r.reg[0],r.reg[0]+11),kc=Math.round(((r.reg[0]+r.reg[1])/2-2-lr)/12*5);
-  for(let bar=Math.floor(B0/4)*4;bar<B1;bar+=4){const bi=mod(Math.round(bar/4),4),shape=bi%2?hk.B:hk.A,seq=bi==2?1:0;
-   hk.cell.forEach(([oo,d],i)=>{const B=bar+oo;if(B<B0-1e-6||B>=B1-1e-6)return;const push=oo>=3.5,c=cAt(push?bar+4:bar);let kA=kc,bd=99;for(let k=kc-4;k<=kc+4;k++){const dd=Math.abs(k-kc)+(isCT(c,pm(k,lr))?0:9);if(dd<bd){bd=dd;kA=k}}let k=kA+shape[i%shape.length]+seq,m=pm(k,lr);
-    if((d>=1||Math.abs(mod(oo,2))<1e-6||push)&&!isCT(c,m)){for(const dk of[-1,1,-2,2])if(isCT(c,pm(k+dk,lr))){k+=dk;break}m=pm(k,lr)}while(m>r.reg[1])m-=12;while(m<r.reg[0])m+=12;
+  // one root for the whole figure: the transposition whose notes are chord tones under the
+  // most of the bars it will play over, with a pull toward the part's own register
+  let kA=kc,bestA=-1e9;const barsIn=[];for(let bar=Math.floor(B0/4)*4;bar<B1;bar+=4)barsIn.push(bar);
+  for(let k=kc-4;k<=kc+4;k++){let agree=0;
+   for(const bar of barsIn)for(let i=0;i<hk.cell.length;i++){const oo=hk.cell[i][0],B=bar+oo;
+    if(B<B0-1e-6||B>=B1-1e-6)continue;const c=cAt(oo>=3.5?bar+4:bar);
+    if(isCT(c,pm(k+hk.A[i%hk.A.length],lr)))agree++}
+   const v=agree-Math.abs(k-kc)*.5;if(v>bestA){bestA=v;kA=k}}
+  for(let bar=Math.floor(B0/4)*4;bar<B1;bar+=4){const bi=mod(Math.round(bar/4),4),shape=bi===3?hk.B:hk.A;
+   hk.cell.forEach(([oo,d],i)=>{const B=bar+oo;if(B<B0-1e-6||B>=B1-1e-6)return;const push=oo>=3.5;
+    let k=kA+shape[i%shape.length],m=pm(k,lr);while(m>r.reg[1])m-=12;while(m<r.reg[0])m+=12;
     blue(r,B,m);N(r,B,Math.min(d,B1-B+.5)*.96,m,(o.v||.6)*(Math.abs(mod(oo,1)-.5)<1e-6?1.05:Math.abs(mod(oo,2))<1e-6?1:.85),{force:o.force,scoop:SCOOPK.has(r.kind)&&d>=1&&H.ch(.2)?H.rg(20,40):0})})}}
  function cascade(r,endB,up,o={}){if(!r)return;const c=o.chord||cAt(endB),lr=near(key,r.reg[0]+2,r.reg[0],r.reg[0]+11),ctr=(r.reg[0]+r.reg[1])/2;let kt=null,bd=99;for(let k=0;k<21;k++){const m=dm(k,lr);if(m>=r.reg[0]+5&&m<=r.reg[1]-5&&isCT(c,m)&&Math.abs(m-ctr)<bd){bd=Math.abs(m-ctr);kt=k}}if(kt==null)return;for(let i=0;i<4;i++)N(r,endB-1+i*.25,.26,dm(kt+(up?i-4:4-i),lr),.42+.06*i,{force:1});N(r,endB,o.d||2,dm(kt,lr),.66,{force:1})}
  function pieceLine(r,B0,B1,o={}){const st=PM.st,L2=PM.L2,ev2=[];for(let k=0;k<4;k++)for(const n of piece.mel){const Bq=(n[0]+k*L2-PM.p0)*st;if(Bq<B0-1e-6||Bq>=B1-1e-6)continue;ev2.push([Bq,n[1]*st,n[2]])}if(!ev2.length)return;
@@ -1605,7 +1624,7 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
    blue(r,Bq,m);N(r,Bq,Math.min(d,B1-Bq+.3),m,(o.v||.6)*(.88+.2*Math.sin(Math.PI*mod(Bq,8)/8)),{force:o.force,scoop:SCOOPK.has(r.kind)&&d>=1&&H.ch(.15)?H.rg(15,30):0})})}
  function tuneLine(r,notes,o={}){if(!r||!notes.length)return;const phrA=B=>{const pl=8,x=mod(B,pl)/pl;return .82+.26*Math.sin(Math.PI*x)};const inR=notes.filter(n=>n.B>=-ib-1e-6&&n.B<bbB-.25);if(!inR.length)return;const ms=inR.map(n=>n.rel).sort((a,b)=>a-b),oc=12*Math.round((clamp(o.mel==2?64:70,r.reg[0]+4,r.reg[1]-4)+(o.up||0)-(key+ms[ms.length>>1]))/12);
   for(const n of inR){const pc=mod(n.rel,12);let m=key+n.rel-pc+(shiftMode?MAJ2MIN[pc]:pc)+oc;while(m>r.reg[1]+5)m-=12;while(m<r.reg[0]-5)m+=12;const st=sect(n.B);let v=(o.v||.56)*phrA(n.B);
-   if(st=='voice'){const base=n.sim?.5:.42;v*=base+(1-base)*underFull;if(!n.sim&&!n.hk&&vA(n.B)>.55&&n.d<2&&!retain(n.B,13))continue}if(st=='intro')v*=.85;
+   if(st=='voice'){const base=n.sim?.5:.42;v*=base+(1-base)*underFull;if(!n.sim&&!n.hk&&vA(n.B)>.55&&n.d<2&&!retain(n.B,13,0,8))continue}if(st=='intro')v*=.85;
    N(r,n.B,Math.min(n.d*1.06+.05,bbB-n.B+.4),m,v,{force:1,mel:o.mel||1,dt:18,scoop:r.kind=='reed'&&n.d>=1&&H.ch(.1)?H.rg(12,22):0})}}
  if(SP){const cands=[lead,R1,roles.counter,roles.color,roles.keys].filter(r=>r&&!isWind(r.id)&&INS[r.id]&&INS[r.id][4]<=72);const player=cands[0]||null;if(player){tuneLine(player,SP.mel,{v:player.kind=='piano'||player.kind=='epiano'?.48:.56});const lastM=ev.filter(e=>e.r===player&&e.mel==1&&e.B<bbB).sort((a,b)=>b.B-a.B)[0];if(lastM){const ts=[];for(let m=lastM.m-7;m<=lastM.m+7;m++)if(tonic.pcs.includes(mod(m,12)))ts.push(m);ts.sort((a,b)=>Math.abs(a-lastM.m)-Math.abs(b-lastM.m));if(ts.length)N(player,bbB,4,ts[0],.5,{force:1,mel:1,dt:0})}}
   const second=cands.find(r=>r!==player),third=cands.find(r=>r!==player&&r!==second);if(player&&second&&SP.harm.length){tuneLine(second,SP.harm.filter(n=>!n.v2),{v:.4,mel:2});const h2=SP.harm.filter(n=>n.v2);if(h2.length)tuneLine(third||second,h2,{v:.34,mel:2,up:-4})}}
@@ -1814,6 +1833,23 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
   {const mel=lines.get('mel'),melMed=mel&&mel.length?qs(mel.filter(e=>e.r.name.replace(/2$/,'')==='lead').length?mel.filter(e=>e.r.name.replace(/2$/,'')==='lead'):mel)(.5):null;
    if(SGt&&melMed!=null)for(const [f,arr] of lines){if(!f.startsWith('acc:'))continue;const q=qs(arr),lo=Math.max(...arr.map(e=>(INS[e.r.id]||[])[4]??0));let k=0;
     while(q(.5)-12*k>melMed-2&&q(0)-12*(k+1)>=lo-2&&q(0)-12*(k+1)>=40)k++;if(k)for(const e of arr){e.m-=12*k;moved++}placed[f]={octaves:k,median:q(.5)-12*k,under:melMed}}}
+  // The tune sings where a voice would. "Too high pitch and whiny" was the standing
+  // complaint, and the per-instrument placement above only guarantees the line is playable,
+  // not that it sits in the register a singer would choose. If the tune's median still sits
+  // above A4 and every note has an octave of room left on its own instrument, the whole line
+  // drops an octave together -- line, not note, so the shape survives. The harmony pass that
+  // follows then refits beneath it.
+  {const tl=ev.filter(e=>e.mel===1&&e.m!=null&&e.r&&!e.r.fx&&!e.uni&&!e.sym);
+   if(tl.length>=6){const ms=tl.map(e=>e.m).sort((a,b)=>a-b),med0=ms[ms.length>>1];let guard=0;
+    // The read itself lives in C3-C5, so the tune aims for the top of that band and just above
+    // it -- around F4-G4 -- where it is clear of the voice without turning shrill. Dropping an
+    // octave is only worth it if it lands closer to that than staying put, and never below B3.
+    const want=66,fits=k=>tl.every(e=>{const lw=(INS[e.r.id]||[])[4];return e.m-12*k>=Math.max(Number.isFinite(lw)?lw:40,40)});
+    for(let k=1;k<=2;k++){const m2=med0-12*k;if(m2<59)break;if(!fits(k))break;
+     if(Math.abs(m2-want)<=Math.abs(med0-12*guard-want))guard=k}
+   if(guard){for(const e of tl)e.m-=12*guard;
+    for(const e of ev)if(e.mel===2&&e.m!=null&&e.r&&!e.r.fx){const lw=(INS[e.r.id]||[])[4];if(e.m-12*guard>=Math.max(Number.isFinite(lw)?lw:40,40))e.m-=12*guard}
+    XP.tuneGuard={octaves:guard,median:ms[ms.length>>1]-12*guard}}}}
   {const tune=ev.filter(e=>e.mel===1&&e.m!=null&&e.r&&!e.r.fx),drop=new Set();let under=0,cut=0;
    for(const h of ev){if(h.mel!==2||h.m==null||!h.r)continue;const at=tune.filter(x=>Math.abs(x.B-h.B)<.13);if(!at.length)continue;const t=at.reduce((a,b)=>b.m>a.m?b:a);const lo=(INS[h.r.id]||[])[4]??0;
     while(h.m>=t.m-1&&h.m-12>=lo){h.m-=12;under++}while(t.m-h.m>12&&h.m+12<t.m-1)h.m+=12;if(h.m>=t.m-1){drop.add(h);cut++}}
@@ -1832,6 +1868,30 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
  let first=ev.filter(e=>playable(e)&&Math.abs(e.B-openingBeat)<=.065).sort((a,b)=>b.v-a.v)[0];
  if(!first){const initial=ev.filter(e=>playable(e)&&e.B>=openingBeat-.01).sort((a,b)=>(a.B-b.B)+.14*(Math.max(0,openingRoles.indexOf(a.r.name))-Math.max(0,openingRoles.indexOf(b.r.name))));const src=initial[0];const r=src?.r||openingRoles.map(n=>roles[n]).find(r=>r&&!o.ch?.[r.name]?.mute);if(r){const c=cAt(openingBeat),mid=src?.m??Math.round((r.reg[0]+r.reg[1])/2),tones0=[];for(let m=r.reg[0];m<=r.reg[1];m++)if(c.pcs.includes(mod(m,12)))tones0.push(m);tones0.sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid));const next=initial.find(e=>e.r===r&&e.B>openingBeat+.06);first={r,B:openingBeat,d:Math.max(.12,Math.min(1.1,next?next.B-openingBeat:ib+.25)),m:tones0[0]??Math.round(mid),v:clamp(src?.v??.5,.4,.64),dt:0,sc:0,mel:0};ev.push(first)}}
  if(first){first.B=openingBeat;first.opening=1;first.dt=0;first.v=Math.max(.38,first.v)}
+  // Phrases breathe. The ratings called the melody "whiny and annoying" more than anything
+  // else, and that tag is not pitch: beds tagged whiny average 20.2 consecutive-note runs
+  // against 3.7 for the rest (d=+1.65, the largest effect in 350 ratings). A tune that never
+  // stops running has no phrase, so nothing is memorable and the ear hears noodling.
+  // A singer breathes. After four notes at an eighth or faster the line thins to its strong
+  // beats and the last note of a long run is lengthened into a rest, so the phrase lands.
+  {const MELR=/^(lead|counter|riff|dbl)2?$/,byR=new Map();
+   for(const e of ev){if(!e.r||e.r.fx||e.uni||e.sym||!MELR.test(e.r.name)||e.m==null)continue;if(!byR.has(e.r))byR.set(e.r,[]);byR.get(e.r).push(e)}
+   const drop=new Set();let thinned=0,rests=0;
+   for(const [r,list] of byR){const L=list.slice().sort((a,b)=>a.B-b.B);
+    let i=0;while(i<L.length){let j=i;while(j+1<L.length&&L[j+1].B-L[j].B<=.55+1e-6&&L[j+1].B-L[j].B>1e-6)j++;
+     const run=j-i+1;
+     if(run>6){const weak=B=>Math.abs(mod(B,1))>1e-6&&Math.abs(mod(B,1)-.5)>1e-6?0:Math.abs(mod(B,1))<1e-6?2:1;
+      // Which notes go: the ones off the beat first, and among those the highest. The runs the
+      // ratings called whiny were high as well as fast, so shaving a run's peaks answers both;
+      // the surviving note before each gap is lengthened, so the line sings instead of stuttering.
+      const cands=[];for(let k=i+3;k<=j;k++){const e=L[k];if(!e.opening&&!e.hk)cands.push([k,e])}
+      cands.sort((x,y)=>weak(x[1].B)-weak(y[1].B)||y[1].m-x[1].m);
+      for(const [k,e] of cands.slice(0,Math.max(0,run-6))){drop.add(e);thinned++;
+       for(let q=k-1;q>=i;q--)if(!drop.has(L[q])){L[q].d=Math.max(L[q].d,Math.min(e.B+e.d-L[q].B,2));break}}}
+     if(run>=6){const last=L[j];if(!last.opening&&!last.hk){last.d=Math.min(Math.max(last.d,.9),2.2);rests++}}
+     i=j+1}}
+   if(drop.size)for(let i=ev.length-1;i>=0;i--)if(drop.has(ev[i]))ev.splice(i,1);
+   XP.breathe={thinned,phraseEnds:rests};}
  window.PBCProducer.direct(ev,XP,o);
  window.PBCMath.apply(XP,ev,dr,{o,S,roles,cAt,scale,key,bbB,vEnd,vA,bpm,sw,INS,group:GROUP});
  window.PBCProducer.rehearse(ev,dr,XP,o,cAt,bbB);
@@ -3037,7 +3097,7 @@ details.gfam[open]>summary::before{content:'▾'}
 })();
 </script>
 
-<script>window.PBC_VERSION="v205";window.PBC_BUILT="2026-11-29";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
+<script>window.PBC_VERSION="v206";window.PBC_BUILT="2026-11-29";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
 <script>
 /* ---------- your own music as source material ---------- */
 (function(){
