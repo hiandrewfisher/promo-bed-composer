@@ -18,6 +18,8 @@ const rows=[
 ['bluesdelta','Delta blues','bluesdelta',55,120,'blues mpent','blues','alternating',.72,.18,.55,.18],
 ['chicagoblues','Chicago electric blues','chicagoblues',75,140,'blues mpent mix','blues','backbeat',.70,.20,.55,.58],
 ['americana','Country and Americana','americana',70,145,'maj mix pent','walkdown','alternating',.68,.17,.55,.35],
+// hushed indie folk in the spirit of Bon Iver: fingerpicked figures, slow, major/lydian, swells, sparse drums, a long build
+['hushedfolk','Hushed indie folk (Bon Iver spirit)','campfire',66,84,'maj lyd mix','arpeggio','swell',.82,.10,.78,.12],
 ['jazz','Jazz and swing','jazz',75,220,'maj dor mix min','jazz','walking',.52,.25,.58,.42],
 ['bebop','Bebop','bebop',150,280,'bebop dor harm blues','enclosure','walking',.46,.26,.70,.55],
 ['jazzfusion','Jazz-funk','jazzfusion',85,125,'dor mix blues','vamp','funk',.82,.18,.62,.70],
