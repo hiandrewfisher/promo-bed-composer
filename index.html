@@ -1281,11 +1281,9 @@ function arrangePlan(piece,F,S,R,H,ctx,mode){
  // the answer: the same rhythm, its second half moved by a step (sequence) and resolved
  const answer=hk.map(n=>({...n,rel:n.o>=hookLen/2?fromDeg(deg(n.rel)+(F>=.6?0:H.pick([-1,1,2]))):n.rel}));
  const mel=[];
- // in the read's pauses: the head of the hook, as an answer to the voice
- for(const[g0,g1]of gaps){if(g1-g0<.9||g0<0||g1>postB+1)continue;const at=Math.ceil(g0/grid)*grid,room=g1-at+.5,frag=hk.filter(n=>n.o+Math.min(n.d,1)<=room).slice(0,6);if(frag.length>=1)mel.push(...place(at,frag.map((n,i)=>i==frag.length-1?{...n,d:Math.max(n.d,1)}:n),true))}
- {const stp=underFull>=.75?.5:F>=.75?1:F>=.4?1.5:2,end=Math.min(liftBar,bbB-2),busy=B=>mel.some(m=>B>=m.B-.25&&B<m.B+m.d);let last=null;for(let B=0;B<end-1e-6;B+=stp){if(busy(B)){last=null;continue}const n=src.find(m=>m[0]<=B+1e-6&&m[0]+m[1]>B+1e-6)||src.find(m=>m[0]>B&&m[0]<B+stp*.5);if(!n){last=null;continue}const rel=fitNote(n[2],B,true);if(last&&last.rel===rel&&last.B+last.d>=B-1e-6){last.d+=stp;continue}last={B,d:stp,rel,sim:1};mel.push(last)}for(const m of mel)if(m.sim)m.d=Math.min(m.d,4)}
- // the lift: statement and answer, as long as there is room before the cadence
- for(let at=liftBar,k=0;at<bbB-2-1e-6;at+=hookLen,k++){const body=(k%2?answer:hk).filter(n=>at+n.o<bbB-2-1e-6);mel.push(...place(at,body,k%2==1||at+hookLen>=bbB-2))}
+ // the hook from the first downbeat to the cadence: statement, answer, statement, the answer sequenced up
+ // a step -- a song from bar one, not a pad waiting for the read to finish
+ {const raised=answer.map(n=>({...n,rel:n.o>=hookLen/2?fromDeg(deg(n.rel)+1):n.rel}));for(let at=0,k=0;at<bbB-2-1e-6;at+=hookLen,k++){const body=(k%4===3?raised:k%2?answer:hk).filter(n=>at+n.o<bbB-2-1e-6);const placed=place(at,body,k%2==1||at+hookLen>=bbB-2);for(const q of placed)q.hk=1;mel.push(...placed)}}
  const harm=[];if(F<.95)for(const m of mel){if(m.d<.5)continue;const ct=ctOf(chAt(m.B));let r1=null;for(const dk of[-2,-5]){const r2=fromDeg(deg(m.rel)+dk);if(ct.includes(mod(r2,12))){r1=r2;break}}if(r1==null)continue;harm.push({B:m.B,d:m.d,rel:r1});if(m.B>=liftBar&&m.d>=.75)for(const dk of[-2,-3]){const r3=fromDeg(deg(r1)+dk);if(ct.includes(mod(r3,12))&&mod(r3-r1,12)!==0&&mod(r3-m.rel,12)!==0){harm.push({B:m.B,d:m.d,rel:r3,v2:1});break}}}
  return{mel,harm,chords,bass:null,p0,chAt,barB,triple,compound:straightOut,loop:'phrases',hookLen,secs,secAt}}
 
@@ -1586,7 +1584,7 @@ function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=too
    blue(r,Bq,m);N(r,Bq,Math.min(d,B1-Bq+.3),m,(o.v||.6)*(.88+.2*Math.sin(Math.PI*mod(Bq,8)/8)),{force:o.force,scoop:SCOOPK.has(r.kind)&&d>=1&&H.ch(.15)?H.rg(15,30):0})})}
  function tuneLine(r,notes,o={}){if(!r||!notes.length)return;const phrA=B=>{const pl=8,x=mod(B,pl)/pl;return .82+.26*Math.sin(Math.PI*x)};const inR=notes.filter(n=>n.B>=-ib-1e-6&&n.B<bbB-.25);if(!inR.length)return;const ms=inR.map(n=>n.rel).sort((a,b)=>a-b),oc=12*Math.round((clamp(o.mel==2?64:70,r.reg[0]+4,r.reg[1]-4)+(o.up||0)-(key+ms[ms.length>>1]))/12);
   for(const n of inR){const pc=mod(n.rel,12);let m=key+n.rel-pc+(shiftMode?MAJ2MIN[pc]:pc)+oc;while(m>r.reg[1]+5)m-=12;while(m<r.reg[0]-5)m+=12;const st=sect(n.B);let v=(o.v||.56)*phrA(n.B);
-   if(st=='voice'){const base=n.sim?.5:.42;v*=base+(1-base)*underFull;if(!n.sim&&vA(n.B)>.55&&n.d<2&&!retain(n.B,13))continue}if(st=='intro')v*=.85;
+   if(st=='voice'){const base=n.sim?.5:.42;v*=base+(1-base)*underFull;if(!n.sim&&!n.hk&&vA(n.B)>.55&&n.d<2&&!retain(n.B,13))continue}if(st=='intro')v*=.85;
    N(r,n.B,Math.min(n.d*1.06+.05,bbB-n.B+.4),m,v,{force:1,mel:o.mel||1,dt:18,scoop:r.kind=='reed'&&n.d>=1&&H.ch(.1)?H.rg(12,22):0})}}
  if(SP){const cands=[lead,R1,roles.counter,roles.color,roles.keys].filter(r=>r&&!isWind(r.id)&&INS[r.id]&&INS[r.id][4]<=72);const player=cands[0]||null;if(player){tuneLine(player,SP.mel,{v:player.kind=='piano'||player.kind=='epiano'?.48:.56});const lastM=ev.filter(e=>e.r===player&&e.mel==1&&e.B<bbB).sort((a,b)=>b.B-a.B)[0];if(lastM){const ts=[];for(let m=lastM.m-7;m<=lastM.m+7;m++)if(tonic.pcs.includes(mod(m,12)))ts.push(m);ts.sort((a,b)=>Math.abs(a-lastM.m)-Math.abs(b-lastM.m));if(ts.length)N(player,bbB,4,ts[0],.5,{force:1,mel:1,dt:0})}}
   const second=cands.find(r=>r!==player),third=cands.find(r=>r!==player&&r!==second);if(player&&second&&SP.harm.length){tuneLine(second,SP.harm.filter(n=>!n.v2),{v:.4,mel:2});const h2=SP.harm.filter(n=>n.v2);if(h2.length)tuneLine(third||second,h2,{v:.34,mel:2,up:-4})}}
@@ -3017,7 +3015,7 @@ details.gfam[open]>summary::before{content:'▾'}
 })();
 </script>
 
-<script>window.PBC_VERSION="v202";window.PBC_BUILT="2026-11-29";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
+<script>window.PBC_VERSION="v203";window.PBC_BUILT="2026-11-29";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
 <script>
 /* ---------- your own music as source material ---------- */
 (function(){
