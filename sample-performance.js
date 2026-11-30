@@ -101,5 +101,26 @@ function restraint(notes,hits,bpm,group,enabled=true){
 function layerIndex(n,meanForce,last){const f=clamp(n.pressure?.force??n.v,.01,.99),v=clamp(n.v,.01,.99),q=.72*f+.28*v+.18*(f-meanForce)+(n.focus?.055:0);return q>.57?1:q<.43?0:(last===0?1:0)}
 function summarize(events){const roles={};for(const e of events){const r=roles[e.role]??={notes:0,recordedVariants:0,sourceCounts:{},maxShift:0,looped:0};r.notes++;r.maxShift=Math.max(r.maxShift,Math.abs(e.transposeSemitones||0));r.looped+=+(e.loop?.kind==='matched');for(const a of e.actualSources||[]){r.sourceCounts[a.sample]=(r.sourceCounts[a.sample]||0)+1;if(a.kind!=='primary')r.recordedVariants++}}for(const r of Object.values(roles)){r.uniqueSamples=Object.keys(r.sourceCounts).length;r.maxSampleRepeats=Math.max(0,...Object.values(r.sourceCounts));r.notesPerUniqueSample=r.notes/Math.max(1,r.uniqueSamples)}return roles}
 
-root.PBCSamplePerformance={version:4,AUDIT,automatic,restraint,layerIndex,summarize,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,envelope,layerPlan,layerTransition,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
+
+// Surrogate round robin. A single recording per pitch is the one artifact a
+// listener names first: strike the same note twice and the identical waveform
+// returns, which no player can do. The banks hold one take per pitch, so the
+// variety has to be synthesised per note rather than selected from alternates.
+// Deterministic in (seed, bank, pitch, role, onset): the same bed renders the
+// same audio twice, and two notes of equal pitch in one bar still differ,
+// which the previous bar+pitch hash could not express.
+function variation(seed,bank,pitch,role,onsetSec,percussive){
+ const ms=Math.round(Math.max(0,onsetSec||0)*1000),
+  key=seed+'|'+(bank||'')+'|'+pitch+'|'+(role||'')+'|'+ms,
+  a=hash(key),b=hash(key+'~b'),c=hash(key+'~c'),d=hash(key+'~d');
+ const spread=percussive?3.0:5.5;
+ return{
+  cents:(a*2-1)*spread,                 // pitch: a fret, reed or bow never lands twice alike
+  bright:1+(b*2-1)*0.07,                // timbre: strike and embouchure move
+  attack:0.86+c*0.32,                   // transient: contact time varies
+  startJitter:d,                        // unit position inside leading silence
+  index:Math.floor(a*1e6)%997
+ };
+}
+root.PBCSamplePerformance={version:5,variation,AUDIT,automatic,restraint,layerIndex,summarize,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,envelope,layerPlan,layerTransition,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
 })(typeof window==='object'?window:globalThis);
