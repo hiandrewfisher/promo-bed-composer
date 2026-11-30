@@ -26,7 +26,7 @@
    Everything is measured from the notes; nothing is learned from ratings. Deterministic. */
 (function(root){
 'use strict';
-const VERSION=1;
+const VERSION=2;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mod=(a,n)=>((a%n)+n)%n,r2=x=>Number.isFinite(x)?Math.round(x*100)/100:null,r1=x=>Number.isFinite(x)?Math.round(x*10)/10:null;
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0,median=a=>{if(!a.length)return null;const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
 const sd=a=>{if(a.length<2)return 0;const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
@@ -36,7 +36,7 @@ const DRUM={k:'kick',kk:'kick',bd:'kick',s:'snare',sn:'snare',rim:'snare',cl:'cl
 const drumGroup=n=>DRUM[n]||(/^k/.test(n)?'kick':/^s/.test(n)?'snare':/^(h|oh)/.test(n)?'hat':/^(cr|cy)/.test(n)?'crash':/^t/.test(n)?'tom':'perc');
 const FAM_SYN=/^(syn|saw|acid|sub|b808|synth|wobble|supersaw)/;
 const WARM=/^(bow|solo|ens|reed|pipe|brass|sax|horn|trumpet|trombone|voice|organ|synlead|synbrass|saw|synth|acid|harmonica|ss|rd|tb|epiano)$/;
-const insInfo=id=>{try{const I=(typeof INS!=='undefined'&&INS)||root.INS;return I&&I[id]||null}catch(e){return null}};
+const insInfo=id=>{try{const I=(typeof INS!=='undefined'&&INS)||root.INS||root.PBC?.INS;return I&&I[id]||null}catch(e){return null}};
 
 function prep(c,ctx){
  const notes=(c.notes||[]).filter(n=>!n.skip&&n.r&&!n.r.fx&&Number.isFinite(n.m)&&Number.isFinite(n.B)).map(n=>({...n,d:Math.max(.02,n.d||n.dur||.25),role:String(n.r.name||'?')}));
@@ -46,7 +46,7 @@ function prep(c,ctx){
  const chordAt=B=>{try{if(typeof c._cAt==='function'){const ch=c._cAt(B);if(ch&&ch.pcs)return ch}}catch(e){}return null};
  const end=Math.max(1,...notes.map(n=>n.B+n.d),...hits.map(h=>h.B));
  const voiceEnd=Number.isFinite(dt.voiceEndBeat)?dt.voiceEndBeat:Number.isFinite(ctx.voiceLen)?ctx.voiceLen*bpm/60:null;
- let tune=notes.filter(n=>n.mel===1);if(tune.length<4)tune=notes.filter(n=>n.role==='lead');
+ const primary=dt.expression?.songDirector?.primary||dt.expression?.grammar?.role;let tune=notes.filter(n=>n.mel===1&&!n.uni&&!n.sym&&(!primary||n.role===primary));if(tune.length<2)tune=notes.filter(n=>n.role===(primary||'lead')&&!n.uni&&!n.sym&&n.mel!==2);
  // the tune is the top line of the melody part at each onset
  const byOn=new Map();for(const n of tune){const k=Math.round(n.B*8);const o=byOn.get(k);if(!o||n.m>o.m)byOn.set(k,n)}
  tune=[...byOn.values()].sort((a,b)=>a.B-b.B);
@@ -159,7 +159,7 @@ function rhythm(P){
 function form(P,M){
  const bars=Math.ceil(P.end/P.bpb),energy=[];
  for(let b=0;b<bars;b++){const a=b*P.bpb,z=a+P.bpb,ns=P.notes.filter(n=>n.B>=a&&n.B<z),hs=P.hits.filter(h=>h.B>=a&&h.B<z),parts=new Set(ns.map(n=>n.role));
-  energy.push(r2(ns.length/P.bpb*.35+hs.length/P.bpb*.25+parts.size*.5+mean(ns.map(n=>n.v||0))*2))}
+  const lanes=new Map();for(const n of ns){const d=Math.min(z,n.B+n.d)-Math.max(a,n.B);lanes.set(n.role,(lanes.get(n.role)||0)+Math.max(0,d)*(n.v||0)**2)}const instrumental=[...lanes.values()].reduce((sum,v)=>sum+Math.sqrt(Math.min(2,v)),0),drum=hs.reduce((sum,h)=>sum+(h.v||0)**2,0);energy.push(r2(instrumental+.30*Math.sqrt(drum)))}
  const secs=P.sections.map(s=>{const a=Math.floor(s.B0/P.bpb),z=Math.max(a+1,Math.ceil(s.B1/P.bpb));return{name:s.k,fromBeat:s.B0,toBeat:s.B1,energy:r2(mean(energy.slice(a,z)))}});
  const peakBar=energy.indexOf(Math.max(...energy)),peakAt=r2((peakBar+.5)/Math.max(1,bars));
  let drop=null;for(let b=1;b<energy.length;b++){const r=energy[b]/Math.max(.2,energy[b-1]);if(r>=1.6&&(!drop||r>drop.ratio))drop={bar:b,ratio:r2(r)}}
@@ -288,14 +288,14 @@ function advise(P,M,H,R,F,A,X,E){
  if(A.accompanimentAboveTuneShare>.3)add(1,'arrangement','Accompaniment rings above the tune on '+Math.round(A.accompanimentAboveTuneShare*100)+'% of melody notes.','Voice the chords below the melody; a tune with chords over it is buried at any level.');
  if(A.shrillMelody)add(1,'arrangement','The melody is on '+(A.melodyInstrument||'an instrument')+' in a shrill register.','Write the tune lower, in the instrument\'s singing range, or give it to an instrument that can play it there; do not just turn it down.');
  if(Number.isFinite(M.range?.topMidi)&&M.range.topMidi>81)add(2,'melody','The tune climbs to '+M.range.high+'.','Keep melodies under the read below about A5; save the top notes for one climax after the voice.');
- if(H.tuneHarmonizedShare!=null&&H.tuneHarmonizedShare<.15)add(2,'harmony','Only '+Math.round(H.tuneHarmonizedShare*100)+'% of the tune is harmonized.','Give the held notes of the melody a third or sixth below; open into two-part harmony after the read.');
+ if(H.tuneHarmonizedShare!=null&&H.tuneHarmonizedShare>.65&&A.accompanimentAboveTuneShare>.2)add(2,'harmony','Dense melody harmonization obscures the foreground.','Use independent accompaniment and reserve additional melodic harmony for selected arrivals.');
  if(H.harmonyAboveTuneShare!=null&&H.harmonyAboveTuneShare>.15)add(2,'harmony','Harmony sits above the tune '+Math.round(H.harmonyAboveTuneShare*100)+'% of the time.','Harmony lines go under the melody.');
  if(H.clashShare>.08)add(2,'harmony','Parts clash by a semitone or tritone on '+Math.round(H.clashShare*100)+'% of simultaneous pairs.','Find the sustained notes that rub against the chord and move them to the nearest chord tone.');
  if(H.endsOnTonic===false||M.tuneEndsHome===false)add(2,'form','The bed does not end at home.','Close on the tonic chord with the tune on a chord tone (ideally the root): a cadence, then a button.');
  if(!F.checklist.liftWhenVoiceEnds&&P.voiceEnd!=null)add(1,'form','Nothing lifts when the voice ends'+(F.liftAtVoiceEnd!=null?' (energy x'+F.liftAtVoiceEnd+')':'')+'.','When the read ends, add the drums or bass, raise the tune an octave or into harmony, and open the chords: that moment is the bed\'s chorus.');
  if(!F.checklist.climaxInSecondHalf)add(3,'form','The energy peaks early (at '+Math.round(F.peakAt*100)+'% of the bed).','Build toward the end: the biggest moment belongs after the voice.');
  if(!F.checklist.notJustALoop)add(2,'form',Math.round(F.repeatedBarShare*100)+'% of bars repeat note for note.','Change something every four or eight bars -- a fill, a new voicing, a part dropping out -- so it develops instead of looping.');
- if(!F.checklist.hookReturnsInTwoSections)add(2,'melody','The hook does not return in a second section.','Bring the hook back after the voice, changed: another instrument, a new harmony under it, or an octave up.');
+ if(!F.checklist.hookReturnsInTwoSections&&!(P.dt.songReview?.recurrence>=.65&&P.dt.songReview?.sections>=2))add(2,'melody','The hook does not return in a second section.','Bring the hook back after the voice, changed: another instrument, a new harmony under it, or an octave up.');
  if(A.maskingRisk[0]&&A.maskingRisk[0].withinThreeSemitones>.4)add(2,'arrangement',A.maskingRisk[0].parts.join(' and ')+' play within three semitones of each other '+Math.round(A.maskingRisk[0].withinThreeSemitones*100)+'% of the time.','Move one of them an octave away or give it a different rhythm; parts that share notes and time cancel each other.');
  if(A.crowdedLowEndBars>2)add(3,'mix',A.crowdedLowEndBars+' bars have three or more parts below E3.','Only the bass and kick own the low end; high-pass everything else around 150-250 Hz.');
  if(A.mixedSynthAndAcoustic&&A.synthParts<=1&&A.acousticParts>=3)add(3,'arrangement','One synth part among acoustic instruments.','Either commit to the hybrid (two or more synth layers) or replace the lone synth with an acoustic part of the same role.');
@@ -309,12 +309,12 @@ function advise(P,M,H,R,F,A,X,E){
 function scores(M,H,R,F,A,X,E){
  const s={};
  s.melody=Math.round(100*clamp(.25*(M.present?1:0)+.2*(E.hook?.score||0)+.15*(E.earworm?.score||0)+.15*(E.motif?.score||0)+.15*clamp(M.chordTonesOnStrongBeats??0,0,1)+.1*(A.shrillMelody?0:1),0,1));
- s.harmony=Math.round(100*clamp(.3*clamp((H.tuneHarmonizedShare??0)/.35,0,1)+.2*(1-clamp((H.clashShare||0)/.15,0,1))+.2*((H.endsOnTonic?1:0))+.15*clamp((H.colourShare||0)/.5,0,1)+.15*(1-clamp(H.harmonyAboveTuneShare??0,0,1)),0,1));
- s.rhythm=Math.round(100*clamp(mean(['groove','pocket','pulse','syncopation'].map(k=>E[k]?.score||0)),0,1));
+ s.harmony=Math.round(100*clamp(.60*(1-clamp((H.clashShare||0)/.15,0,1))+.10*(H.endsOnTonic?1:.6)+.30*(1-clamp(H.harmonyAboveTuneShare??0,0,1)),0,1));
+ s.rhythm=Math.round(100*clamp(.65*(E.pocket?.score||0)+.20*(E.pulse?.score||0)+.15*(1-Math.max(0,(R.syncopationIndex??0)-.55)),0,1));
  s.form=Math.round(100*clamp(F.fullSongScore||0,0,1));
  s.arrangement=Math.round(100*clamp(.35*(1-clamp(A.accompanimentAboveTuneShare,0,1))+.25*(E.texture?.score||0)+.2*(1-clamp((A.maskingRisk[0]?.withinThreeSemitones||0),0,1))+.2*(A.shrillMelody?0:1),0,1));
- if(X)s.mix=Math.round(100*clamp(.5*(Number.isFinite(X.melodyProminenceDb)?clamp((X.melodyProminenceDb+6)/9,0,1):.5)+.3*(1-clamp(X.balanceShortfalls.length/3,0,1))+.2*(Object.keys(X.reverbSpaces||{}).length<=2?1:.4),0,1));
- const w={melody:.25,harmony:.15,rhythm:.15,form:.2,arrangement:.15,mix:.1};let num=0,den=0;for(const [k,v] of Object.entries(s)){num+=v*(w[k]||.1);den+=w[k]||.1}
+ if(X&&Number.isFinite(X.melodyProminenceDb))s.mix=Math.round(100*clamp(.55*clamp((X.melodyProminenceDb+6)/9,0,1)+.25*(1-clamp(X.balanceShortfalls.length/3,0,1))+.20*(Object.keys(X.reverbSpaces||{}).length<=2?1:.4),0,1));else s.mix=null;
+ const w={melody:.25,harmony:.10,rhythm:.10,form:.20,arrangement:.25,mix:.10};let num=0,den=0;for(const [k,v] of Object.entries(s)){if(!Number.isFinite(v))continue;num+=v*(w[k]||.1);den+=w[k]||.1}
  s.overall=Math.round(num/Math.max(1e-9,den));return s;
 }
 
@@ -330,14 +330,14 @@ function report(c,ctx={}){
    that were rated well from the ones that were not. Plain averages and counts; no model. */
 function overview(beds){
  const rated=(beds||[]).filter(b=>b&&b.musicianship&&!b.musicianship.error&&b.stars>0);if(!rated.length)return null;
- const groups={low:rated.filter(b=>b.stars<=2),high:rated.filter(b=>b.stars>=3)},avg=(arr,f)=>{const v=arr.map(f).filter(Number.isFinite);return v.length?r2(mean(v)):null};
+ const groups={low:rated.filter(b=>b.stars<=2),intermediate:rated.filter(b=>b.stars===3),high:rated.filter(b=>b.stars>=4)},avg=(arr,f)=>{const v=arr.map(f).filter(Number.isFinite);return v.length?r2(mean(v)):null};
  const keys=Object.keys(rated[0].musicianship.scores||{}),els=Object.keys(rated[0].musicianship.elements||{});
  const scoresBy=g=>Object.fromEntries(keys.map(k=>[k,avg(groups[g],b=>b.musicianship.scores[k])]));
- const elementsBy=Object.fromEntries(els.map(k=>[k,{all:avg(rated,b=>b.musicianship.elements[k]?.score),low:avg(groups.low,b=>b.musicianship.elements[k]?.score),high:avg(groups.high,b=>b.musicianship.elements[k]?.score),presentIn:rated.filter(b=>b.musicianship.elements[k]?.present).length}]));
+ const elementsBy=Object.fromEntries(els.map(k=>[k,{all:avg(rated,b=>b.musicianship.elements[k]?.score),low:avg(groups.low,b=>b.musicianship.elements[k]?.score),intermediate:avg(groups.intermediate,b=>b.musicianship.elements[k]?.score),high:avg(groups.high,b=>b.musicianship.elements[k]?.score),presentIn:rated.filter(b=>b.musicianship.elements[k]?.present).length}]));
  const issues=new Map();for(const b of rated)for(const a of b.musicianship.advice||[]){const k=a.area+': '+a.issue.replace(/[\d.]+%?/g,'#');const e=issues.get(k)||{area:a.area,issue:k.slice(a.area.length+2),fix:a.fix,priority:a.priority,beds:0,stars:[]};e.beds++;e.stars.push(b.stars);issues.set(k,e)}
  const common=[...issues.values()].map(e=>({...e,meanStars:r2(mean(e.stars)),stars:undefined})).sort((a,b)=>a.priority-b.priority||b.beds-a.beds).slice(0,25);
  const gap=els.map(k=>({element:k,highMinusLow:elementsBy[k].high!=null&&elementsBy[k].low!=null?r2(elementsBy[k].high-elementsBy[k].low):null})).filter(x=>x.highMinusLow!=null).sort((a,b)=>b.highMinusLow-a.highMinusLow);
- return{version:VERSION,beds:rated.length,lowRated:groups.low.length,highRated:groups.high.length,meanScores:{all:Object.fromEntries(keys.map(k=>[k,avg(rated,b=>b.musicianship.scores[k])])),low:scoresBy('low'),high:scoresBy('high')},
+ return{version:VERSION,beds:rated.length,lowRated:groups.low.length,intermediateRated:groups.intermediate.length,highRated:groups.high.length,unacceptableRated:groups.low.length+groups.intermediate.length,meanScores:{all:Object.fromEntries(keys.map(k=>[k,avg(rated,b=>b.musicianship.scores[k])])),low:scoresBy('low'),intermediate:scoresBy('intermediate'),high:scoresBy('high')},
   elements:elementsBy,elementsThatSeparateGoodFromBad:gap.slice(0,8),mostCommonProblems:common,
   note:'Averages over this export only. A gap between high- and low-rated beds is a lead to listen for, not proof of cause.'};
 }
