@@ -113,26 +113,26 @@ default:return .5}}
 function pitchScore(m,prev,last,goal,ch,key,p,beat,others){
 const d=m-prev,ct=ch?.pcs?.includes(pc(m))?1:0,repeat=+(d===0),parallel=others.some(z=>z.prev!=null&&[0,7].includes(pc(prev-z.prev))&&pc(m-z.m)===pc(prev-z.prev)&&Math.sign(d)===Math.sign(z.m-z.prev)&&d!==0);
 const clash=others.some(z=>[1,13].includes(Math.abs(m-z.m)));
-let q=1.6*ct*(strong(beat)?1:.55)-.12*Math.abs(m-goal)-.055*Math.abs(d)-.10*repeat;
+let q=1.6*ct*(strong(beat)?1:.55)-.12*Math.abs(m-goal)-.055*Math.abs(d)+(p.motif==='hook'||p.motif==='riff'||p.persist>.72?.13:-.025)*repeat;
 if(p.motif==='counterpoint')q-=parallel?3.5:0;
 if(p.motif==='walking'||p.rhythm==='walking')q+=Math.abs(d)<=2?.6:-.45;
 if(p.motif==='enclosure')q+=Math.abs(d)===1?.35:0;
 if(p.motif==='power'||p.motif==='riff')q+=repeat?.32:0;
 if(p.motif==='hook')q+=Math.abs(d)<=3?.35:0;
-if(last!=null&&Math.abs(prev-last)>7&&Math.sign(d)===Math.sign(prev-last))q-=.8;
+if(last!=null){const prior=prev-last,zigzag=prior*d<0&&Math.abs(prior)>=4&&Math.abs(d)>=4;if(zigzag)q-=.85+.12*Math.min(10,Math.abs(prior)+Math.abs(d)-8);if(Math.abs(prior)>7&&Math.sign(d)===Math.sign(prior))q-=.8;}
 if(clash)q-=1.7;
 return q}
 function planLine(events,p,ctx,opts,R,otherEvents,report){
 const {cAt,key,scale,INS,bbB,o}=opts,faith=C(o.faith??.6),r=events[0].r,lead=/^(lead|riff|counter|color)$/.test(r.name),bass=/^(bass|sub)$/.test(r.name);
 if(!lead&&!bass)return;
-const I=ctx.I,mutable=events.filter(e=>!e.opening&&!e.intentional&&!e.phraseEnd&&!e.focus&&!e.uni&&!e.sym&&!e.lad&&e.B>=0&&e.B+e.d<bbB-.75);
+const I=ctx.I,original=!o.piece,mutable=events.filter(e=>!e.opening&&!e.intentional&&!e.phraseEnd&&!e.focus&&!e.uni&&!e.sym&&!e.lad&&e.B>=0&&e.B+e.d<bbB-.75);
 if(!mutable.length)return;
-const mutableSet=new Set(mutable),motif=motifSearch(p,R,I).pitches,scaleSet=pick(p.scales,R),localScale=SCALES[scaleSet].filter(x=>scale.includes(x));const sc=localScale.length>=5?localScale:scale;
+const mutableSet=new Set(mutable),search=motifSearch(p,R,I),motif=search.pitches,scaleSet=pick(p.scales,R),localScale=SCALES[scaleSet].filter(x=>scale.includes(x));const sc=localScale.length>=5?localScale:scale;
 let prev=events[0].m,last=prev,base=prev,priorBar=-1,op='repeat',barMotif=motif,step=0,changes=0;
 const bins=new Map();for(const z of otherEvents){if(z.r===r||z.r.fx||z.uni||z.sym||z.B<0)continue;const k=Math.floor(z.B*2),a=bins.get(k)||[];if(a.length<20)a.push(z);bins.set(k,a)}
-let prevOther=new Map();for(let eventIndex=0;eventIndex<events.length;eventIndex++){const e=events[eventIndex];const bar=Math.floor(e.B/4),ch=cAt(e.B);if(bar!==priorBar){priorBar=bar;step=0;const operators=['repeat','sequence','invert','retrograde','fragment','augment','displace'];op=weighted(operators,[p.persist,.25,.14,.08,.14,.10,.12],R);barMotif=transform(motif,op);report.transforms[op]=(report.transforms[op]||0)+1}
- const isMutable=mutableSet.has(e);if(!isMutable){last=prev;prev=e.m;continue}
- const chance=(lead?(o.piece&&faith>=.88?0:.18+.60*(1-faith)):.26+.42*(1-faith))*(.6+.4*I);
+let prevOther=new Map();for(let eventIndex=0;eventIndex<events.length;eventIndex++){const e=events[eventIndex];const bar=Math.floor(e.B/4),ch=cAt(e.B);if(bar!==priorBar){priorBar=bar;step=0;const operators=['repeat','sequence','invert','retrograde','fragment','augment','displace'];op=bar%4===0||bar%4===2?'repeat':bar%4===1?weighted(['repeat','sequence','fragment'],[.78,.12,.10],R):weighted(operators,[p.persist,.25,.08,.04,.14,.08,.10],R);barMotif=transform(motif,op);report.transforms[op]=(report.transforms[op]||0)+1}
+ const isMutable=mutableSet.has(e);if(!isMutable){last=prev;prev=e.m;step++;continue}
+ const chance=lead?(original?.88:o.piece&&faith>=.88?0:(.22+.65*(1-faith))*(.75+.25*I)):original?.64:(.26+.42*(1-faith))*(.6+.4*I);
  if(R()>chance){last=prev;prev=e.m;step++;continue}
  const pool=candidates(r,INS,key,sc,ch);if(!pool.length)continue;
  const others=(bins.get(Math.floor(e.B*2))||[]).filter(z=>z.B<=e.B+.03&&z.B+z.d>e.B+.03).map(z=>({m:z.m,prev:prevOther.get(z.r.name)}));
@@ -141,9 +141,9 @@ let prevOther=new Map();for(let eventIndex=0;eventIndex<events.length;eventIndex
  if(p.motif==='hook'||p.motif==='leitmotif')goal+=Math.round(3*I*arc((e.B%8)/8));if(p.motif==='arpeggio'&&ch?.pcs?.length){const cs=pool.filter(m=>ch.pcs.includes(pc(m)));if(cs.length)goal=cs[step%cs.length]}
  const near=pool.filter(m=>Math.abs(m-e.m)<=9&&Math.abs(m-prev)<=12);if(!near.length)continue;
  // One-step lookahead penalizes dead ends and excessive leap continuation.
- const nx=events[eventIndex+1],score=m=>pitchScore(m,prev,last,goal,ch,key,p,e.B,others)-(nx?.m!=null?.025*Math.abs(nx.m-m):0);
- const m=soft(near,score,R,.32+.16*I);if(Number.isFinite(m)&&m!==e.m){e.m=m;changes++}last=prev;prev=e.m;step++}
- report.pitchChanges+=changes;report.motifs[r.name]={cell:motif,scale:scaleSet,technique:p.motif};
+ const nx=events[eventIndex+1],score=m=>pitchScore(m,prev,last,goal,ch,key,p,e.B,others)-(original&&lead?.16*Math.abs(m-goal):0)-(nx?.m!=null?.025*Math.abs(nx.m-m):0);
+ const m=soft(near,score,R,original&&lead?.13+.09*I:.24+.12*I);if(Number.isFinite(m)&&m!==e.m){e.m=m;changes++}last=prev;prev=e.m;step++}
+ report.pitchChanges+=changes;report.motifs[r.name]={cell:motif,rhythm:search.rhythm,scale:scaleSet,technique:p.motif,coherentFourBarDevelopment:true};
 }
 function rhythmize(ev,dr,ctx,opts,R,report){const p=ctx.groove,{bbB,o,group}=opts,I=ctx.I,faith=C(o.faith??.6),kick=new Set(dr.filter(d=>group[d.n]==='kick').map(d=>Math.round(d.B*4))),bins=new Set(ev.filter(e=>/^(bass|sub)$/.test(e.r.name)).map(e=>Math.round(e.B*4)));let lastBass=0;const roles=new Map();for(const e of ev){if(e.r.fx||e.uni||e.sym||e.opening||e.B<0||e.B+e.d>bbB-.5)continue;if(!roles.has(e.r))roles.set(e.r,[]);roles.get(e.r).push(e)}
  for(const [r,a] of roles){a.sort((x,y)=>x.B-y.B||x.m-y.m);let walk=0,phrase=-1,shift=0;const I0=I*(.35+.65*rng(hash(ctx.seed,r.name))());for(const e of a){const bar=Math.floor(e.B/4),n=Math.round(e.B*4),k=kick.has(n)?1:0,bass=/bass|sub/.test(r.name),rhythmic=/pulse|keys|bass|sub/.test(r.name);if(phrase!==bar){phrase=bar;shift=.65*shift+normal(R)*1.2}
@@ -190,5 +190,5 @@ voiceLead(ev,ctx,opts,report);regrid(ev,dr,ctx,opts,report);gestures(P,ev,dr,ctx
 function measure(c){const d=c.meta?.detail||{},p=d.expression?.math,notes=(c.notes||[]).filter(n=>!n.skip&&!n.uni&&!n.sym&&!n.r.fx),main=notes.filter(n=>/^(lead|riff)$/.test(n.r.name)).sort((a,b)=>a.B-b.B),line=main.slice(0,128).map(n=>n.m),iv=intervals(line),rh=main.slice(1,128).map((n,i)=>Math.round((n.B-main[i].B)*4)),chunks=[];for(let i=0;i+4<=line.length;i+=4)chunks.push(line.slice(i,i+4));const rec=chunks.length>1?avg(chunks.slice(1).map(x=>Math.max(...chunks.slice(0,1).map(y=>sim(x,y))))):.5,ent=entropy(iv),hook=C(.35*rec+.25*(1-Math.abs(ent-.65))+.20*avg(iv.map(i=>Math.abs(i)<=5?1:0))+.20*(line.length>=4?1:0));return{hook,entropy:ent,rhythmEntropy:entropy(rh),recurrence:rec,model:p?.genres||null}}
 function score(c,artistry){const m=measure(c);return{...m,score:C(.85*artistry+.15*100*m.hook,0,100)}}
 function peak(buffer){let p=0;for(let i=0;i<buffer.numberOfChannels;i++){const a=buffer.getChannelData(i);for(const x of a){if(!Number.isFinite(x))throw Error('Non-finite rendered audio');p=Math.max(p,Math.abs(x))}}const limit=10**(-1/20),gain=p>limit?limit/p:1;if(gain<1)for(let i=0;i<buffer.numberOfChannels;i++){const a=buffer.getChannelData(i);for(let j=0;j<a.length;j++)a[j]*=gain}return{peakBefore:p,gain,ceilingDb:-1}}
-root.PBCMath={version:4,IDS,PROFILES,SCALES,install,normalizeBlend,context,harmonyPool,harmonicFitness,apply,score,peak,math:{rng,hash,weighted,soft,normal,poisson,exponential,dirichlet,entropy,edit,sim,euclid,transform,arc,pattern}};
+root.PBCMath={version:5,IDS,PROFILES,SCALES,install,normalizeBlend,context,harmonyPool,harmonicFitness,apply,score,peak,math:{rng,hash,weighted,soft,normal,poisson,exponential,dirichlet,entropy,edit,sim,euclid,transform,arc,pattern}};
 })(typeof window==='object'?window:globalThis);
