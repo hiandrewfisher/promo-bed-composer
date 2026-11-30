@@ -54,7 +54,7 @@ return {pass:!reasons.length,reasons,firstAudibleSeconds:first,peak,rms,clips,in
 function seeds(o,old){if(o.arrangementSeed!=null||o.solo||o.mineOnly||o.song||o.ch)return old;const a=[...old],seen=new Set(a);for(let i=1;a.length<24;i++){const s=(o.seed^Math.imul(i,0x85ebca6b))>>>0;if(!seen.has(s)){a.push(s);seen.add(s)}}return a}
 root.PBCRadioGate={version:2,profile,features,symbolic,audio,seeds};
 })(window);</script>
-<script src="procedural-math.js?v=5"></script>
+<script src="procedural-math.js?v=6"></script>
 <script src="sample-performance.js?v=6"></script><script src="sfz.js?v=1"></script><script src="musicianship.js?v=1"></script>
 <script src="userlib.js?v=score-only-7"></script>
 <script src="stems.js"></script>
@@ -3253,7 +3253,7 @@ details.gfam[open]>summary::before{content:'▾'}
 })();
 </script>
 
-<script>window.PBC_VERSION="v213";window.PBC_BUILT="2026-11-30";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
+<script>window.PBC_VERSION="v214";window.PBC_BUILT="2026-11-30";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
 <script>
 /* ---------- your own music as source material ---------- */
 (function(){
