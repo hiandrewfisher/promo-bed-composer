@@ -2432,7 +2432,7 @@ function snapshotRating(t){t.ratingSnapshot={revision:t.rev||0,duringDb:t.minDb?
  function applyWhy(t,k,el,on){t.why=t.why||{};if(!!t.why[k]===!!on)return;t.why[k]=on;t.ratedAt=Date.now();snapshotRating(t);
  el.classList.toggle('on',!!on);el.setAttribute('aria-pressed',on?'true':'false');}
 const STAR_MEAN={1:'Obviously fake, unpleasant MIDI-like instruments',2:'Some realistic characteristics, but still obviously artificial',3:'Almost starts to sound real',4:'Believably real and human; almost passable as a music bed',5:'Convincingly authentic, professional-quality musical performance'};
-function setStars(t,v){t.stars=v;t.ratingMetric=window.PBCArtistry.metric;t.fav=v>=4;t.dis=v>0&&v<4;t.ratedAt=v?Date.now():null;t.showWhy=false;if(v)snapshotRating(t)}
+function setStars(t,v){t.stars=v;t.ratingMetric=window.PBCArtistry.metric;t.fav=v>=4;t.dis=v>0&&v<4;t.ratedAt=v?Date.now():null;t.showWhy=v>0;if(v)snapshotRating(t)}
 function starCount(){return s.tracks.filter(t=>t.stars>0).length}
 function render(){const tracks=s.tracks.map((t,i)=>({t,i})).filter(x=>s.filter==='all'||x.t.fav);const visible=tracks.slice(0,s.renderLimit);$('summary').textContent=s.tracks.length.toLocaleString()+' beds';$('total').textContent=s.tracks.length.toLocaleString();$('export').textContent='↓ Export ★ '+s.tracks.filter(t=>t.fav).length;const scroll=$('list').scrollTop;const timeline=$('seek');if(timeline&&timeline.parentElement?.classList.contains('mixstage'))document.querySelector('.footer').insertBefore(timeline,$('clock'));$('list').replaceChildren();if(!tracks.length){$('list').innerHTML='<div class="empty">'+(s.tracks.length?'Rate a bed 4 or 5 stars to see it here':(s.queue.length?'Composing the first bed…':'Select the part of the read to use, pick a bed length, then press Generate. New beds are always added at the bottom.'))+'</div>';return}const frag=document.createDocumentFragment();
 const ROWC=window.__ROWC||(window.__ROWC=new Map());
@@ -3017,7 +3017,7 @@ details.gfam[open]>summary::before{content:'▾'}
 })();
 </script>
 
-<script>window.PBC_VERSION="v201";window.PBC_BUILT="2026-11-29";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
+<script>window.PBC_VERSION="v202";window.PBC_BUILT="2026-11-29";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
 <script>
 /* ---------- your own music as source material ---------- */
 (function(){
