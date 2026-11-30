@@ -43,6 +43,7 @@ From the repository root with Node installed:
 - `node tests/verify-discovery.cjs`: all 19 genres, major/minor, 6/25/60-second excerpts, source-hook pitch/rhythm preservation, motif returns, blended-genre parity, register limits, deterministic humanization and parallel-free harmonic voices.
 - `node tests/check-corpus-arrangements.cjs`: 260 compositions sampled across the corpus and all genres.
 - `node tests/verify-score-engine.cjs`: stored-score endpoint, slider differences, deterministic composition, 128 unique sources and persistent source history.
+- `node tests/verify-melody.cjs`: no browser needed. Every bed gets a source tune in every genre as recently-used sources accumulate; the melody sits in its singing range, is harmonized, has its harmony underneath it, and composes deterministically. Loads the page's scripts in Node through `tests/harness/`.
 
 Browser tests require Playwright and Chrome; set PLAYWRIGHT_PATH if the package is installed outside the standard module path. They verify generated waveforms, repeat playback, effect amplitude, longer tails, stereo energy, mobile layout and the restricted-preview folder workflow. Third-party sample and score credits appear in the app. Their original licenses apply. Tonal's MIT license is in vendor/TONAL-LICENSE.txt.
 
