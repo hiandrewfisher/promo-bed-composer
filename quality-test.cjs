@@ -3,9 +3,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync('index.html','utf8'),userlib=fs.readFileSync('userlib.js','utf8'),quality=fs.readFileSync('quality.js','utf8');
 for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi))if(!/\bsrc=/.test(m[1]))new Function(m[2]);
 new Function(userlib);new Function(quality);new Function(fs.readFileSync('pitch-worker.js','utf8'));
-const w={},i=html.indexOf('window.PBC={'),a=html.lastIndexOf('<script>',i)+8,b=html.indexOf('</script>',i);
-new Function('window','document','location','navigator','MessageChannel','fetch','setTimeout','clearTimeout','performance',html.slice(a,b))(w,{}, {href:'https://example.com/'},{},class {constructor(){this.port1={};this.port2={postMessage(){}}}},async()=>{throw Error('network disabled')},()=>0,()=>{},{now:()=>0});
-new Function('window',quality)(w);
+// Every page script, in page order, as the browser runs them: the composer needs
+// procedural-math.js, sample-performance.js and the rest loaded first.
+const w=require('./tests/harness/load.cjs')(__dirname).ctx;
 const Q=w.PBCQuality,k=userlib.slice(userlib.indexOf('function kernel(){'),userlib.indexOf('/* ---- ingest')),out=[];
 const worker=new Function('postMessage','performance','let onmessage;'+k+';kernel();return onmessage')(x=>out.push(x),{now:()=>Date.now()});
 const sr=11025,pcm=new Float32Array(sr*12);

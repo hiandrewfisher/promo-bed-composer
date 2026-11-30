@@ -4,7 +4,7 @@ module.exports=function load(root){
  const h=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const deep=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k==='then'?undefined:k==='length'?0:deep(),apply:()=>deep(),construct:()=>deep(),set:()=>true});
  const store={};
- const ctx={console:{log(){},warn(){},info(){},error(){},debug(){}},structuredClone,URL,TextEncoder,TextDecoder,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},Option:function(){return deep()},Image:function(){return deep()},queueMicrotask,performance:{now:()=>Date.now(),memory:{}},
+ const ctx={console:{log(){},warn(){},info(){},error(){},debug(){}},structuredClone,URL,TextEncoder,TextDecoder,setTimeout,clearTimeout,setInterval:(f,ms,...a)=>{const t=setInterval(f,ms,...a);t.unref&&t.unref();return t},clearInterval,Option:function(){return deep()},Image:function(){return deep()},queueMicrotask,performance:{now:()=>Date.now(),memory:{}},
   location:{protocol:'https:',hostname:'composer.test',href:'https://composer.test/',search:'',hash:''},
   localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v)},removeItem:k=>{delete store[k]}},
   navigator:{userAgent:'node',hardwareConcurrency:4,clipboard:{writeText(){}}},
