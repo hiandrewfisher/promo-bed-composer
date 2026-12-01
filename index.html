@@ -3001,53 +3001,10 @@ const dl=document.createElement('button');dl.className='icon';dl.textContent='�
   if(how=='tune'){nb.keepIns=ids;nb.song=t.song?{...t.song,soul:nb.emotion}:null}if(how=='ins'){nb.piece=t.piece;const av={...recentIns()};for(const x of Object.values(ids))av[x]=(av[x]||0)+4;nb.avoidIns=av}
   queueBed(nb);setStatus(label+' — from '+t.name+', added at the bottom')};return b};
  menu.append(cur,opt('tune','New tune, same instruments','A different melody and chords played by this bed’s band'),opt('both','New tune, new instruments','A fresh bed in the same style'),opt('ins','Same tune, new instruments','This melody played by a different band'));
- rb.onclick=e=>{e.stopPropagation();document.querySelectorAll('.remixMenu').forEach(m=>{if(m!==menu)m.hidden=true});menu.hidden=!menu.hidden};menu.onclick=e=>e.stopPropagation();rr.append(rb,menu);const ie=document.createElement('button');ie.className='pill bedEdit'+(t.showEd?' on':'');ie.textContent='Instruments & effects';ie.disabled=!(t.chan||t.hasChan);ie.onclick=async()=>{if(!t.showEd)await unpark(t);t.showEd=!t.showEd;render()};head.append(rr,ie)}head.append(stars,dl);const whyBox=document.createElement('div');whyBox.className='whyBox';whyBox.hidden=!t.stars||!t.showWhy;
-if(t.stars){const mk=(group,list)=>{const g=document.createElement('div');g.className='whyGroup';
-   const lb=document.createElement('span');lb.className='whyLabel';lb.textContent=group;g.append(lb);
-   for(const [k,lab,tip] of list){const c=document.createElement('button');c.type='button';
-     c.className='whyChip w-'+(WHY_POLARITY[k]||'bad')+((t.why&&t.why[k])?' on':'');
-     c.textContent=lab;c.title=tip;c.setAttribute('aria-pressed',(t.why&&t.why[k])?'true':'false');
-     c.onpointerdown=ev=>{ev.preventDefault();PAINT=!(t.why&&t.why[k]);applyWhy(t,k,c,PAINT)};
-     c.onpointerenter=ev=>{if(PAINT!==null&&ev.buttons===1)applyWhy(t,k,c,PAINT)};
-     c.onclick=ev=>{ev.preventDefault();if(ev.detail===0)applyWhy(t,k,c,!(t.why&&t.why[k]))};g.append(c)}
-   return g};
- whyBox.append(
-  mk('The mosquito',[['whiny','WHINY','A shrill mid/high instrument drilling through everything'],
-             ['lamb','STRAINED LEAD','The lead sounds pinched or wrong in its register'],
-             ['harsh','HARSH TOP','The whole top end is piercing, fatiguing'],
-             ['sour','SOUR NOTES','Pitches genuinely fight — wrong notes, not just bright']]),
-  mk('Band',[['wrongins','WRONG INSTRUMENT','One instrument does not belong in this band or style'],
-             ['muddy','MUDDY','Parts pile up and smear the low-mid']]),
-  mk('Tune',[['nohook','NO HOOK','Nothing in it I would remember'],
-             ['wander','WANDERS','The line rambles, never settles into a shape'],
-             ['noarc','GOES NOWHERE','No build and no arrival — it just loops'],
-             ['repetitive','REPETITIVE','The same idea over and over'],
-             ['chordsOdd','ODD CHORDS','Chord moves are strange or unresolved']]),
-  mk('Under the read',[['maskvoice','MASKS THE VOICE','Sits right in the voice frequency range'],
-             ['toodense','TOO DENSE UNDER READ','Too much happening while I am talking'],
-             ['pumping','PUMPING','I can hear it ducking out of the way']]),
-  ...[...VOICE_FIT_TAGS,...EXPRESSION_TAGS].map(([name,tags])=>mk(name,tags)),
-   mk('Density',[['busy','TOO BUSY','Too many parts going at once'],
-             ['noodly','NOODLY','One part plays far too many notes']]),
-  mk('Ending',[['endearly','ENDS EARLY','Music stops before the read does'],
-             ['endabrupt','ABRUPT END','Cuts off instead of resolving'],
-             ['endlong','TRAILS ON','Keeps going after it should have landed']]),
-  mk('Balance',[['tooloud','ONE PART TOO LOUD','Something is sticking out'],
-             ['buried','SOMETHING BURIED','A part I should hear is lost'],
-             ['drumsloud','DRUMS TOO LOUD','The kit is on top of the music']]),
-  mk('Not human enough',[['noVib','NO VIBRATO','Long notes sit dead still, no wobble at all'],
-             ['seasick','TOO MUCH WOBBLE','Vibrato or tremolo overdone, it sounds woozy'],
-             ['stiff','STIFF TIMING','Everything lands exactly on the grid'],
-             ['flat','NO DYNAMICS','Every note the same volume, no swell or taper'],
-             ['noSlide','NO SLIDES','Notes start dead on pitch, nobody lips or fingers in'],
-             ['noRuns','NO FLOURISHES','No grace notes or runs into the important notes'],
-             ['tooClean','TOO CLEAN','No breath, no keys, no fingers — nothing physical'],
-             ['locked','CHORDS LOCKED','Chord notes hit at exactly the same instant'],
-             ['rooms','DIFFERENT ROOMS','The parts do not sound recorded in one place']]),
-  mk('Good',[['gFeel','RIGHT FEEL','Groove and tempo are right'],
-             ['gBand','RIGHT BAND','These instruments belong together'],
-             ['gSits','SITS UNDER','Leaves room for the voice']]));
-}
+ rb.onclick=e=>{e.stopPropagation();document.querySelectorAll('.remixMenu').forEach(m=>{if(m!==menu)m.hidden=true});menu.hidden=!menu.hidden};menu.onclick=e=>e.stopPropagation();rr.append(rb,menu);const ie=document.createElement('button');ie.className='pill bedEdit'+(t.showEd?' on':'');ie.textContent='Instruments & effects';ie.disabled=!(t.chan||t.hasChan);ie.onclick=async()=>{if(!t.showEd)await unpark(t);t.showEd=!t.showEd;render()};head.append(rr,ie)}head.append(stars,dl);const whyBox=document.createElement('div');whyBox.className='whyBox';whyBox.hidden=false;
+const feedback=document.createElement('textarea');feedback.rows=2;feedback.placeholder='What sounds good or needs improvement?';feedback.setAttribute('aria-label','Feedback for '+t.name);feedback.value=t.feedback||'';const saveFeedback=value=>{t.feedback=value;t.ratedAt=Date.now();snapshotRating(t)};feedback.oninput=()=>saveFeedback(feedback.value);whyBox.append(feedback);
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(Speech){const mic=document.createElement('button');mic.type='button';mic.className='feedbackMic';mic.title='Dictate feedback';mic.setAttribute('aria-label','Dictate feedback');mic.setAttribute('aria-pressed','false');mic.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg>';mic.onclick=()=>{if(window.PBCFeedbackSpeech?.mic===mic){window.PBCFeedbackSpeech.rec.stop();return}try{window.PBCFeedbackSpeech?.rec.abort();const rec=new Speech();rec.lang=navigator.language||'en-US';rec.continuous=true;rec.interimResults=false;const state={rec,mic};window.PBCFeedbackSpeech=state;rec.onstart=()=>{mic.setAttribute('aria-pressed','true');mic.title='Stop dictation'};rec.onresult=e=>{if(window.PBCFeedbackSpeech!==state)return;let value=t.feedback||'';for(let j=e.resultIndex;j<e.results.length;j++)if(e.results[j].isFinal)value+=(value&&!/\\s$/.test(value)?' ':'')+e.results[j][0].transcript.trim();saveFeedback(value);feedback.value=value;const current=ROWC.get(t.id)?.node.querySelector('textarea');if(current)current.value=value};rec.onerror=e=>{if(e.error!=='aborted')setStatus('Dictation unavailable: '+e.error+' — type feedback instead')};rec.onend=()=>{mic.setAttribute('aria-pressed','false');mic.title='Dictate feedback';if(window.PBCFeedbackSpeech===state)window.PBCFeedbackSpeech=null};rec.start()}catch(e){window.PBCFeedbackSpeech=null;setStatus('Dictation unavailable — type feedback instead')}};whyBox.append(mic)}
 const info=document.createElement('div');info.className='bedmeta'+(t.composing?' busy':'');info.textContent=t.metaLine||'';info.title=t.metaFull||'';t._info=info;const identity=t.detail?.instrumentIdentity;if(identity?.strict){const audit=document.createElement('details');audit.className='sampleAudit';const title=document.createElement('summary');title.textContent='Actual instrument recordings · '+(identity.renderVersion||'verified');audit.append(title);for(const [role,z] of Object.entries(identity.roles||{})){const item=document.createElement('div');item.textContent=role+' · '+(PBC.INS[z.instrument]?.[0]||z.instrument)+' · '+Object.entries(z.samplePitches||z.banks||{}).map(([k,p])=>k+(typeof p==='object'?' ('+Object.keys(p).length+' recorded pitches)':'')).join(', ')+' · max transposition '+(z.maxPitchShift??'unknown')+' semitones';audit.append(item)}info.append(audit)}
 row._repaint=()=>{paint();};const stage=document.createElement('div');stage.className='mixstage';const ruler=document.createElement('div');ruler.className='stageRuler';ruler.title='Click to play this mix at this position';ruler.onclick=e=>{e.stopPropagation();const f=clamp((e.clientX-ruler.getBoundingClientRect().left)/ruler.clientWidth,0,1);if(s.active===i&&live)liveSeek(f);else play(i,f)};const bed=document.createElement('div');bed.className='bedline';const canvas=document.createElement('canvas');bed.append(canvas);const clip=document.createElement('div');clip.className='voiceclip';const vc=document.createElement('canvas');clip.append(vc);const graph=document.createElementNS('http://www.w3.org/2000/svg','svg');graph.setAttribute('class','envelope');graph.setAttribute('viewBox','0 0 1000 178');graph.setAttribute('preserveAspectRatio','none');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('stroke','#1768d2');path.setAttribute('stroke-width','3');path.setAttribute('fill','none');graph.append(path);const high=document.createElement('div'),low=document.createElement('div');high.className=low.className='knob';high.title='Drag to change music maximum';low.title='Drag to change music minimum';const meta=document.createElement('div');meta.className='mixmeta';function paint(){const total=t.bedLength;clip.style.left=(t.offset/total*100)+'%';clip.style.width=(Math.max(0,Math.min(voiceOutputLength(),total-t.offset))/total*100)+'%';const yy=d=>clamp(28+(6-d)/46*135,28,163);const x1=clamp((t.offset-s.attack)/total*1000,0,1000),x2=t.offset/total*1000,x3=(t.offset+voiceOutputLength())/total*1000,x4=clamp((t.offset+voiceOutputLength()+s.release)/total*1000,0,1000);path.setAttribute('d',`M0 ${yy(t.maxDb)} L${x1} ${yy(t.maxDb)} L${x2} ${yy(t.minDb)} L${x3} ${yy(t.minDb)} L${x4} ${yy(t.maxDb)} L1000 ${yy(t.maxDb)}`);high.style.left='10%';high.style.top=yy(t.maxDb)/178*100+'%';low.style.left='50%';low.style.top=yy(t.minDb)/178*100+'%';meta.textContent='';if(s.voice)requestAnimationFrame(()=>{if(vc.isConnected)drawClip(vc)})}
 function update(){s.cache.clear();paint();if(s.active===i)play(i)}function drag(el,fn){let prev=null;el.onpointerdown=e=>{e.stopPropagation();prev={x:e.clientX,y:e.clientY,offset:t.offset,bed:t.bedLength,voice:s.voiceLength,min:t.minDb,max:t.maxDb,music:t.musicStart};el.setPointerCapture(e.pointerId)};el.onpointermove=e=>{if(!prev)return;fn(e,prev);paint()};el.onpointerup=e=>{if(!prev)return;prev=null;update()};el.onpointercancel=()=>{prev=null}}drag(clip,(e,p)=>{const w=stage.clientWidth||1,dx=(e.clientX-p.x)/w*p.bed;t.offset=clamp(p.offset+dx,0,Math.max(0,t.bedLength-voiceOutputLength()))});drag(high,(e,p)=>t.maxDb=clamp(Math.round(p.max+(p.y-e.clientY)/11),-30,12));drag(low,(e,p)=>t.minDb=clamp(Math.round(p.min+(p.y-e.clientY)/11),-40,12));
@@ -3242,8 +3199,8 @@ function fxEditor(t){if(!t.edit)t.edit=JSON.parse(JSON.stringify(t.chan));const 
   d.append(ff);box.append(d)}
  return box}
 $('compose').onclick=()=>composeNew(8);$('cancelQ').onclick=()=>{const n=s.queue.length;s.queue.length=0;syncGenerate();s.total=s.done+(s.working?1:0);progress(n?`Cancelled ${n} waiting bed${n>1?'s':''}`:'Nothing waiting');setStatus(n?`Cancelled ${n} waiting bed${n>1?'s':''}`:'Nothing in the queue')};
-async function ratingsJSON(){const beds=[];for(const track of s.tracks.filter(t=>t.stars>0)){let t=track;if(track.parked){try{const dir=await opfs(),f=await (await dir.getFileHandle(track.parked)).getFile();t={...track,...JSON.parse(await f.text())}}catch(e){console.warn('Ratings metadata read failed',track.id,e)}}beds.push({diagnosticsAvailable:!!t.detail,
-  stars:t.stars,ratingMetric:t.ratingMetric||'human-realism-only',meaning:t.ratingMetric===window.PBCArtistry.metric?STAR_MEAN[t.stars]:null,name:t.name,id:t.id||null,
+async function ratingsJSON(){const beds=[];for(const track of s.tracks.filter(t=>t.stars>0||t.feedback?.trim())){let t=track;if(track.parked){try{const dir=await opfs(),f=await (await dir.getFileHandle(track.parked)).getFile();t={...track,...JSON.parse(await f.text())}}catch(e){console.warn('Ratings metadata read failed',track.id,e)}}beds.push({diagnosticsAvailable:!!t.detail,
+  feedback:t.feedback||'',stars:t.stars||0,ratingMetric:t.ratingMetric||'human-realism-only',meaning:t.ratingMetric===window.PBCArtistry.metric?STAR_MEAN[t.stars]:null,name:t.name,id:t.id||null,
   reasons:Object.keys(t.why||{}).filter(k=>t.why[k]),
   reasonsBad:Object.keys(t.why||{}).filter(k=>t.why[k]&&!WHY_POLARITY[k]),
   reasonsGood:Object.keys(t.why||{}).filter(k=>t.why[k]&&WHY_POLARITY[k]==='good'),
@@ -3269,15 +3226,15 @@ async function ratingsJSON(){const beds=[];for(const track of s.tracks.filter(t=
   userEdits:{instruments:t.ch||null,song:t.song||null,keepIns:t.keepIns||null,avoidIns:t.avoidIns||null}
 });}
 const byStar={};for(let i=1;i<=5;i++)byStar[i]=beds.filter(b=>b.stars===i).length;
-return{app:'Promo Bed Composer',exportSchema:4,renderBuild:window.PBC_VERSION,musicianshipOverview:(()=>{try{return window.PBCMusicianship?.overview(beds)||null}catch(e){return{error:String(e&&e.message||e)}}})(),failedRenders:window.PBCRenderFailures||[],ratingMetric:beds.every(b=>b.ratingMetric===window.PBCArtistry.metric)?window.PBCArtistry.metric:beds.every(b=>b.ratingMetric==='human-realism-only')?'human-realism-only':'mixed',exported:new Date().toISOString(),
+return{app:'Promo Bed Composer',exportSchema:5,renderBuild:window.PBC_VERSION,musicianshipOverview:(()=>{try{return window.PBCMusicianship?.overview(beds)||null}catch(e){return{error:String(e&&e.message||e)}}})(),failedRenders:window.PBCRenderFailures||[],ratingMetric:beds.every(b=>b.ratingMetric===window.PBCArtistry.metric)?window.PBCArtistry.metric:beds.every(b=>b.ratingMetric==='human-realism-only')?'human-realism-only':'mixed',exported:new Date().toISOString(),
  scale:{1:STAR_MEAN[1],2:STAR_MEAN[2],3:STAR_MEAN[3],4:STAR_MEAN[4],5:STAR_MEAN[5]},
  reasonKey:{...Object.fromEntries([...VOICE_FIT_TAGS,...EXPRESSION_TAGS].flatMap(([,tags])=>tags.map(([k,,tip])=>[k,tip]))),whiny:'a shrill mid/high instrument drilling through',lamb:'the lead sounds pinched or wrong in its register',harsh:'the whole top end is piercing',sour:'pitches genuinely fight - wrong notes',wrongins:'one instrument does not belong in this band or style',muddy:'parts smear the low-mid',nohook:'nothing memorable in it',wander:'the line rambles, no shape',noarc:'no build and no arrival, it just loops',repetitive:'the same idea over and over',chordsOdd:'chord moves strange or unresolved',maskvoice:'sits in the voice frequency range',toodense:'too much happening under the read',pumping:'the ducking is audible',busy:'too many parts at once',noodly:'one part plays far too many notes',endearly:'music stops before the read does',endabrupt:'cuts off instead of resolving',endlong:'keeps going after it should have landed',tooloud:'something sticks out',buried:'a part I should hear is lost',drumsloud:'the kit is on top of the music',noVib:'long notes sit dead still',seasick:'vibrato or tremolo overdone',stiff:'everything lands exactly on the grid',flat:'every note the same volume',noSlide:'notes start dead on pitch, no lip or finger in',noRuns:'no grace notes or runs into important notes',tooClean:'no breath, keys or finger noise',locked:'chord notes hit at the same instant',rooms:'the parts do not sound recorded in one place',gFeel:'GOOD: groove and tempo right',gBand:'GOOD: the instruments belong together',gSits:'GOOD: leaves room for the voice'},
  note:'Stars rate audible instrumental realism: 1–2 artificial, 3 almost starts to sound real, 4 believably real and human and almost passable as a music bed, 5 convincingly authentic professional performance. Minimum acceptable: 4. Previous rating metrics remain separate. Whole-bed ratings do not isolate instrument quality. No rating-driven app learning.',artistryMemory:window.PBCArtistry.stats(),
- counts:{rated:beds.length,byStar,reasonTally:(function(){const o={};for(const b of beds)for(const r of b.reasons)o[r]=(o[r]||0)+1;return o})()},
+ counts:{rated:beds.filter(b=>b.stars>0).length,withFeedback:beds.filter(b=>b.feedback.trim()).length,byStar,reasonTally:(function(){const o={};for(const b of beds)for(const r of b.reasons)o[r]=(o[r]||0)+1;return o})()},
  session:{genreWeights:s.gw||null,emotionMultiplier:s.emotion??1,scoreSlider:s.src??null,voiceLength:s.voiceLength??null,totalBeds:s.tracks.length},
  beds}}
 $('studyMusicians').onclick=async()=>{const b=$('studyMusicians');if(b.disabled)return;b.disabled=true;try{const v=await PBC.studyInstruments(ctx,8,(n,total,id)=>setStatus('Studying '+n+'/'+total+' · '+id));setStatus('Instrument knowledge: '+v.profiled+'/'+v.entries+' profiled · '+v.measuredNotes+' measured notes · '+v.result.filter(x=>!x.ok).length+' unavailable in this session')}catch(e){setStatus('Instrument study failed: '+e.message)}finally{b.disabled=false}};
-$('ratings').onclick=async()=>{const j=await ratingsJSON();if(!j.beds.length){setStatus('Rate some beds first — tap 1 to 5 stars on each bed');return}try{await deliver([{name:'bed-ratings-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json',data:new TextEncoder().encode(JSON.stringify(j,null,1))}]);setStatus('Saved ratings for '+j.counts.rated+' bed'+(j.counts.rated==1?'':'s'))}catch(e){setStatus(e&&e.code==='declined'?'Save cancelled':'Export failed: '+(e&&e.message||e))}};
+$('ratings').onclick=async()=>{const j=await ratingsJSON();if(!j.beds.length){setStatus('Rate a bed or enter feedback first');return}try{await deliver([{name:'bed-ratings-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json',data:new TextEncoder().encode(JSON.stringify(j,null,1))}]);setStatus('Saved feedback and ratings for '+j.beds.length+' bed'+(j.beds.length===1?'':'s'))}catch(e){setStatus(e&&e.code==='declined'?'Save cancelled':'Export failed: '+(e&&e.message||e))}};
 
 /* the old offline demo-tone block was removed: it was unreachable dead code and the
    last place in the app that generated a tone instead of playing an imported sample */
@@ -3449,6 +3406,8 @@ details.gfam[open]>summary::before{content:'▾'}
 
 
 <style id="star-rating">
+.whyBox{display:flex;align-items:center;gap:8px}.whyBox textarea{flex:1;min-width:0;resize:vertical;font:inherit;padding:8px;border:1px solid #c3cedb;border-radius:8px;background:white;color:#172b3c}.feedbackMic{flex:0 0 44px;min-height:44px;display:grid;place-items:center}.feedbackMic[aria-pressed="true"]{color:#c62828;background:#fff0f0}
+
 .stars{display:inline-flex;align-items:center;gap:0;flex:0 0 auto}
 .stars .star{border:0 !important;background:none !important;box-shadow:none !important;
   padding:0 2px !important;min-height:0 !important;min-width:0 !important;border-radius:0 !important;
@@ -3569,7 +3528,7 @@ details.gfam[open]>summary::before{content:'▾'}
 })();
 </script>
 
-<script>window.PBC_VERSION="v233";window.PBC_BUILT="2026-11-30";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
+<script>window.PBC_VERSION="v234";window.PBC_BUILT="2026-11-30";const pbcVersionLabel=document.getElementById("pbcBuildVersion");if(pbcVersionLabel){pbcVersionLabel.textContent=window.PBC_VERSION;pbcVersionLabel.title="build "+window.PBC_BUILT}console.log("[PromoMixer] build "+window.PBC_VERSION+" ("+window.PBC_BUILT+")");</script>
 <script>
 /* ---------- your own music as source material ---------- */
 (function(){
