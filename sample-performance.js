@@ -100,6 +100,18 @@ function restraint(notes,hits,bpm,group,enabled=true){
  const hd=new Set();for(const a of hbins.values()){const g=group[a[0].n]||'perc',cap=g==='hat'?2:g==='perc'?2:g==='kick'?2:g==='snare'?2:1;if(a.length<=cap)continue;a.sort((x,y)=>y.v-x.v);for(const h of a.slice(cap)){hd.add(h);report.removedHits++;report.byHitGroup[g]=(report.byHitGroup[g]||0)+1}}
  for(let i=hits.length-1;i>=0;i--)if(hd.has(hits[i]))hits.splice(i,1);return report;
 }
+// Miller-inspired culling: the 11 sectors are arrangement character, never pitch classes.
+const palette=Array.from({length:15},(_,i)=>{let r=0;while((r+1)*(r+2)/2<=i)r++;const c=i-r*(r+1)/2;return [c/4,(r-c)/4,(4-r)/4]});
+function cull(notes,bpm,seed,enabled=true){
+ const report={version:1,removed:0,byRole:{},sectors:11,planes:15};if(!enabled)return report;
+ const beat=60/Math.max(40,bpm),step=beat/4,bins=new Map(),removed=new Set(),optional=n=>!n.skip&&!n.r.fx&&!n.opening&&!n.focus&&n.mel!==1&&!/^(lead|bass|sub|riff|drum|kick|snare)/.test(n.r.name)&&!!(n.halo||n.uni||n.sym||n.fill||/^color|counter/.test(n.r.name));
+ for(const n of notes){if(n.skip||n.r.fx||!Number.isFinite(n.m)||!Number.isFinite(n.t))continue;const k=Math.floor((n.t+.012)/step),a=bins.get(k)||[];a.push(n);bins.set(k,a)}
+ for(const [k,a] of bins){const phrase=Math.floor(k/64),rotate=Math.floor(hash(seed+'|'+phrase)*11),mirror=phrase%2?-1:1,plane=palette[Math.floor(hash(seed+'|plane|'+phrase)*15)],sector=n=>(Math.floor(hash(n.r.name+'|'+n.r.id)*11)*mirror+rotate+22)%11,dist=n=>Math.min(...[0,4,7].map(x=>Math.min(Math.abs(sector(n)-x),11-Math.abs(sector(n)-x)))),score=n=>(n.v||0)+.12*Math.min(1,n.dur||0)-.07*dist(n)+.05*(plane[0]*((n.m-48)/36)+plane[1]*(1-(n.v||0))+plane[2]*Math.min(1,n.dur||0));
+ const kept=a.filter(n=>!optional(n)),extras=a.filter(optional).sort((x,y)=>score(y)-score(x));
+ for(const n of extras){const redundant=kept.some(p=>Math.abs(n.t-p.t)<Math.min(.09,step*.65)&&Math.abs(n.m-p.m)<=1&&Math.min(n.t+n.dur,p.t+p.dur)>Math.max(n.t,p.t)+.035);if(redundant&&kept.some(p=>p.r!==n.r||p.m===n.m)){removed.add(n);report.removed++;report.byRole[n.r.name]=(report.byRole[n.r.name]||0)+1}else kept.push(n)}
+ }
+ for(let i=notes.length-1;i>=0;i--)if(removed.has(notes[i]))notes.splice(i,1);return report;
+}
 function layerIndex(n,meanForce,last){const f=clamp(n.pressure?.force??n.v,.01,.99),v=clamp(n.v,.01,.99),q=.72*f+.28*v+.18*(f-meanForce)+(n.focus?.055:0);return q>.57?1:q<.43?0:(last===0?1:0)}
 function summarize(events){const roles={};for(const e of events){const r=roles[e.role]??={notes:0,recordedVariants:0,sourceCounts:{},maxShift:0,looped:0};r.notes++;r.maxShift=Math.max(r.maxShift,Math.abs(e.transposeSemitones||0));r.looped+=+(e.loop?.kind==='matched');for(const a of e.actualSources||[]){r.sourceCounts[a.sample]=(r.sourceCounts[a.sample]||0)+1;if(a.kind!=='primary')r.recordedVariants++}}for(const r of Object.values(roles)){r.uniqueSamples=Object.keys(r.sourceCounts).length;r.maxSampleRepeats=Math.max(0,...Object.values(r.sourceCounts));r.notesPerUniqueSample=r.notes/Math.max(1,r.uniqueSamples)}return roles}
 
@@ -124,5 +136,5 @@ function variation(seed,bank,pitch,role,onsetSec,percussive){
   index:Math.floor(a*1e6)%997
  };
 }
-root.PBCSamplePerformance={version:5,variation,AUDIT,automatic,restraint,layerIndex,summarize,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,envelope,layerPlan,layerTransition,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
+root.PBCSamplePerformance={version:6,variation,AUDIT,automatic,restraint,cull,layerIndex,summarize,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,envelope,layerPlan,layerTransition,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
 })(typeof window==='object'?window:globalThis);
