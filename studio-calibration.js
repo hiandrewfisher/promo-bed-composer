@@ -17,7 +17,7 @@ const raw={
  bassClarinet:[-.26,80,-2.4,4.6,30,.085,.18,.018],feltPiano:[-.18,85,-2.8,4.6,28,.075,.22,.019]
 };
 const profiles=Object.freeze(Object.fromEntries(Object.entries(raw).map(([name,v])=>[name,Object.freeze({name,pan:v[0],hpf:v[1],boxDb:v[2],harshQ:v[3],compAttackMs:v[4],compRelease:v[5],roomSend:v[6],preDelay:v[7],boxHz:310,boxQ:1.8,harshHz:3150,harshDb:-2.2,compThreshold:-18,compRatio:2.2})])));
-const ID={nylon:'acousticGuitar',steel:'acousticGuitar',strumstick:'highStrungGuitar',eguitar:'electricGuitar',baritoneguitar:'baritoneGuitar',tenorsax:'tenorSax',mtgtenor:'tenorSax',mtgbari:'tenorSax',bearsax:'tenorSax',weresaxp:'altoSax',saxello:'sopranoSax',clarinet:'clarinet',trumpet:'trumpet',mutetpt:'trumpet',horn:'frenchHorn',vibes:'vibraphone',vibeshard:'vibraphone',vibesbow:'bowedVibraphone',bowedvibes:'bowedVibraphone',cello:'cello',strings:'atmosphericTexture',felt:'feltPiano',flugelhorn:'flugelhorn',englishhorn:'englishHorn',pedalsteel:'pedalSteel',bassclarinet:'bassClarinet'};
+const ID={nylon:'acousticGuitar',steel:'acousticGuitar',strumstick:'highStrungGuitar',eguitar:'electricGuitar',baritoneguitar:'baritoneGuitar',tenorsax:'tenorSax',mtgtenor:'tenorSax',weresaxp:'altoSax',saxello:'sopranoSax',clarinet:'clarinet',trumpet:'trumpet',mutetpt:'trumpet',horn:'frenchHorn',vibes:'vibraphone',vibeshard:'vibraphone',vibesbow:'bowedVibraphone',bowedvibes:'bowedVibraphone',cello:'cello',strings:'atmosphericTexture',felt:'feltPiano',flugelhorn:'flugelhorn',englishhorn:'englishHorn',pedalsteel:'pedalSteel',bassclarinet:'bassClarinet'};
 const MASTER=Object.freeze({
  1:Object.freeze({bands:[.039,.265,.106,.117,.137,.104,.075,.075,.077,.006],rms:-13.9,from:'Chartreux Noir; Come of Age'}),
  2:Object.freeze({bands:[.008,.062,.118,.313,.173,.150,.107,.042,.024,.003],rms:-21.5,from:'The Best Thing; Tightrope'}),
@@ -32,7 +32,7 @@ function resolve(id,kind,role,source){
  if(!name&&/flugel/.test(key))name='flugelhorn';if(!name&&/(bass)?clarinet/.test(key))name=/bass/.test(key)?'bassClarinet':'clarinet';
  if(!name&&/englishhorn/.test(key))name='englishHorn';if(!name&&/pedalsteel/.test(key))name='pedalSteel';
  if(!name&&/bowed.?vib|vibes.?bow/.test(key))name='bowedVibraphone';if(!name&&/soprano.*sax|saxsoprano/.test(key))name='sopranoSax';
- if(!name&&/alto.*sax|saxalto/.test(key))name='altoSax';if(!name&&/tenor.*sax|saxtenor|bari.*sax/.test(key))name='tenorSax';
+ if(!name&&/alto.*sax|saxalto/.test(key))name='altoSax';if(!name&&/tenor.*sax|saxtenor/.test(key))name='tenorSax';
  if(!name&&/cello/.test(key))name='cello';if(!name&&/trumpet/.test(key))name='trumpet';if(!name&&/french.?horn/.test(key))name='frenchHorn';
  if(!name&&/vibraphone/.test(key))name='vibraphone';if(!name&&/felt/.test(key))name='feltPiano';if(!name&&/strings/.test(key))name='atmosphericTexture';
  if(!name&&/^(drums|perc|percussion)$/.test(r))name='percussion';if(!name&&k==='guitar')name=/electric|eguitar/.test(key)?'electricGuitar':'acousticGuitar';
