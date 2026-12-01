@@ -36,8 +36,7 @@ function resolve(id,kind,role,source){
  if(!name&&/cello/.test(key))name='cello';if(!name&&/trumpet/.test(key))name='trumpet';if(!name&&/french.?horn/.test(key))name='frenchHorn';
  if(!name&&/vibraphone/.test(key))name='vibraphone';if(!name&&/felt/.test(key))name='feltPiano';if(!name&&/strings/.test(key))name='atmosphericTexture';
  if(!name&&/^(drums|perc|percussion)$/.test(r))name='percussion';if(!name&&k==='guitar')name=/electric|eguitar/.test(key)?'electricGuitar':'acousticGuitar';
- if(!name&&k==='reed')name=/sax/.test(key)?'tenorSax':'clarinet';if(!name&&k==='brass')name=/trumpet|tpt/.test(key)?'trumpet':'frenchHorn';
- if(!name&&k==='mallet')name='vibraphone';if(!name&&k==='piano')name='feltPiano';if(!name&&/^(pad|pad2|ens)$/.test(r)&&source!=='sy')name='atmosphericTexture';
+
  return profiles[name]||null;
 }
 function apply(base,id,kind,role,source){
