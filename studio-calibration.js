@@ -17,7 +17,7 @@ const raw={
  bassClarinet:[-.26,80,-2.4,4.6,30,.085,.18,.018],feltPiano:[-.18,85,-2.8,4.6,28,.075,.22,.019]
 };
 const profiles=Object.freeze(Object.fromEntries(Object.entries(raw).map(([name,v])=>[name,Object.freeze({name,pan:v[0],hpf:v[1],boxDb:v[2],harshQ:v[3],compAttackMs:v[4],compRelease:v[5],roomSend:v[6],preDelay:v[7],boxHz:310,boxQ:1.8,harshHz:3150,harshDb:-2.2,compThreshold:-18,compRatio:2.2})])));
-const ID={nylon:'acousticGuitar',steel:'acousticGuitar',strumstick:'highStrungGuitar',eguitar:'electricGuitar',baritoneguitar:'baritoneGuitar',tenorsax:'tenorSax',mtgtenor:'tenorSax',weresaxp:'altoSax',saxello:'sopranoSax',clarinet:'clarinet',trumpet:'trumpet',mutetpt:'trumpet',horn:'frenchHorn',vibes:'vibraphone',vibeshard:'vibraphone',vibesbow:'bowedVibraphone',bowedvibes:'bowedVibraphone',cello:'cello',strings:'atmosphericTexture',felt:'feltPiano',flugelhorn:'flugelhorn',englishhorn:'englishHorn',pedalsteel:'pedalSteel',bassclarinet:'bassClarinet'};
+const ID={nylon:'acousticGuitar',steel:'acousticGuitar',eguitar:'electricGuitar',baritoneguitar:'baritoneGuitar',tenorsax:'tenorSax',mtgtenor:'tenorSax',weresaxp:'altoSax',saxello:'sopranoSax',clarinet:'clarinet',trumpet:'trumpet',mutetpt:'trumpet',horn:'frenchHorn',vibes:'vibraphone',vibeshard:'vibraphone',vibesbow:'bowedVibraphone',bowedvibes:'bowedVibraphone',cello:'cello',strings:'atmosphericTexture',felt:'feltPiano',flugelhorn:'flugelhorn',englishhorn:'englishHorn',pedalsteel:'pedalSteel',bassclarinet:'bassClarinet'};
 const MASTER=Object.freeze({
  1:Object.freeze({bands:[.039,.265,.106,.117,.137,.104,.075,.075,.077,.006],rms:-13.9,from:'Chartreux Noir; Come of Age'}),
  2:Object.freeze({bands:[.008,.062,.118,.313,.173,.150,.107,.042,.024,.003],rms:-21.5,from:'The Best Thing; Tightrope'}),
@@ -29,7 +29,7 @@ const STYLE_FAMILY={brooklyn:3,fingerpick:3,americana:3,folkrock:3,rockdrive:2,b
 function familyForGenre(value){const s=norm(value);if(STYLE_FAMILY[s])return STYLE_FAMILY[s];if(/bedroomlofi|lofibedroom/.test(s))return 4;if(/stride|gypsy|cooljazz|skank|chillhop|soul|funk|acidjazz|nudisco|cyberpunk|dub|house|techno|trance|dnb|futurebass|electronic|drivepop|anthem/.test(s))return 1;if(/cinematic|chamber|ostinato|stringswell|minimal|ballad|ambient|modular|synthwave|dreampop|postpunk|nocturne|orchestral|classical|downtempo/.test(s))return 2;return 3}
 function resolve(id,kind,role,source){
  const key=norm(id),k=norm(kind),r=norm(role);if(source==='sy')return null;let name=ID[key]||null;
- if(!name&&/flugel/.test(key))name='flugelhorn';if(!name&&/(bass)?clarinet/.test(key))name=/bass/.test(key)?'bassClarinet':'clarinet';
+ if(!name&&/high.?strung.*guitar/.test(key))name='highStrungGuitar';if(!name&&/flugel/.test(key))name='flugelhorn';if(!name&&/(bass)?clarinet/.test(key))name=/bass/.test(key)?'bassClarinet':'clarinet';
  if(!name&&/englishhorn/.test(key))name='englishHorn';if(!name&&/pedalsteel/.test(key))name='pedalSteel';
  if(!name&&/bowed.?vib|vibes.?bow/.test(key))name='bowedVibraphone';if(!name&&/soprano.*sax|saxsoprano/.test(key))name='sopranoSax';
  if(!name&&/alto.*sax|saxalto/.test(key))name='altoSax';if(!name&&/tenor.*sax|saxtenor/.test(key))name='tenorSax';
@@ -49,5 +49,5 @@ function apply(base,id,kind,role,source){
  return{strip:st,profile:{name:p.name,source:'Resonance Studio v5/v6 instrument stage',hpfHz:p.hpf,box:{hz:p.boxHz,db:p.boxDb,q:p.boxQ},harsh:{hz:p.harshHz,db:p.harshDb,q:p.harshQ},compressor:{thresholdDb:st.comp[0],ratio:st.comp[1],attackMs:+(st.comp[2]*1000).toFixed(1),releaseSeconds:+st.comp[3].toFixed(3)},pan:+st.pan.toFixed(3),roomSend:+st.verb.s.toFixed(3),preDelaySeconds:+st.pre.toFixed(3)}};
 }
 function masterTarget(family,bands){const target=MASTER[family]||MASTER[3],dbs=target.bands.map(x=>10*Math.log10(Math.max(1e-5,x)));return bands.map(f=>{const hz=Math.max(REF_HZ[0],Math.min(REF_HZ.at(-1),f));let i=0;while(i<REF_HZ.length-2&&REF_HZ[i+1]<hz)i++;const u=Math.log(hz/REF_HZ[i])/Math.log(REF_HZ[i+1]/REF_HZ[i]);return dbs[i]+(dbs[i+1]-dbs[i])*clamp(u,0,1)})}
-root.PBCInstrumentCalibration={version:1,profiles,masterFamilies:MASTER,styleFamily:STYLE_FAMILY,familyForGenre,resolve,apply,masterTarget};
+root.PBCInstrumentCalibration={version:2,profiles,masterFamilies:MASTER,styleFamily:STYLE_FAMILY,familyForGenre,resolve,apply,masterTarget};
 })(typeof window==='object'?window:globalThis);

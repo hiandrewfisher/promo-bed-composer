@@ -40,7 +40,7 @@ assert.equal(C.familyForGenre('bedroomlofi'),4);
 const root=path.join(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const performance=fs.readFileSync(path.join(root,'sample-performance.js'),'utf8');
-assert(html.includes('studio-calibration.js?v=1'),'calibration module loads before rendering');
+assert(html.includes('studio-calibration.js?v=2'),'calibration module loads before rendering');
 assert(html.includes('PBCInstrumentCalibration?.apply'),'calibration is applied to channel strips');
 assert(html.includes('PBCInstrumentCalibration?.masterTarget'),'reference-family EQ is used by mastering');
 assert(html.includes('p.model=named'),'per-instrument physical model reaches sample-performance DSP');
@@ -48,4 +48,6 @@ assert(html.includes('calibration:st.calibration||null'),'calibration is exposed
 assert(html.includes('studioLeadSlot'),'melody fundamental is measured for instrument slotting');
 assert(html.includes('leadSlotDb:-2.5'),'melody masking cut is applied to non-lead buses');
 assert(performance.includes('bowedvibes:[.12,.30,.28,0]'));
+assert.equal(C.resolve('strumstick','pluck','riff','rx'),null,'unmatched plucked instrument is not mislabeled as high-strung guitar');
+assert.equal(C.version,2);
 console.log('Resonance Studio calibration:',mappings.length,'instrument mappings, 20 profiles, 4 master families, strip DSP and runtime wiring PASS');

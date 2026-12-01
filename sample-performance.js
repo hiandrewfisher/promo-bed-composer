@@ -136,5 +136,5 @@ function variation(seed,bank,pitch,role,onsetSec,percussive){
   index:Math.floor(a*1e6)%997
  };
 }
-root.PBCSamplePerformance={version:6,variation,AUDIT,automatic,restraint,cull,layerIndex,summarize,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,envelope,layerPlan,layerTransition,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
+root.PBCSamplePerformance={version:7,variation,AUDIT,automatic,restraint,cull,layerIndex,summarize,cast,risk,rehearse,naturalAttack,offset,layerSchedule,releasePlan,envelope,layerPlan,layerTransition,analyze,plan,timbre,detune,automateFilter,automatePitch,loop,crossfade,layerWeights};
 })(typeof window==='object'?window:globalThis);
