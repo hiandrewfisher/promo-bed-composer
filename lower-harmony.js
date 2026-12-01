@@ -3,7 +3,7 @@
 'use strict';
 const pc=m=>((m%12)+12)%12,C=(x,a,b)=>Math.max(a,Math.min(b,x)),excluded=/^(bass|sub|drum|kick|snare|hat|cym|tom|perc|fx|mech|mine|harm)/;
 function arrange(notes,{roles,INS,cAt,beatTime,o,L,bpm,poly,knowledge,primary,key}){
- const report={version:2,anchors:0,added:0,independentPlayers:0,covered:0,doubleCovered:0,skippedRange:0,primary:null};if(o.mineOnly||o.song?.fullHarmony===0||o.song?.harm===0)return report;
+ const report={version:2,anchors:0,added:0,polyphonicNotes:0,independentPlayers:0,covered:0,doubleCovered:0,skippedRange:0,primary:null};if(o.mineOnly||o.song?.fullHarmony===0||o.song?.harm===0)return report;
  const name=n=>n.r?.name||'',muted=r=>o.ch?.[r.name]?.mute||o.ch?.[r.name.replace(/2$/,'')]?.mute,valid=n=>!n.skip&&!n.r?.fx&&!n.uni&&!n.sym&&Number.isFinite(n.m)&&n.dur>.055,cast=Object.values(roles).filter(r=>!r.fx&&!excluded.test(r.name)&&!muted(r)&&INS[r.id]);
  primary=primary||'lead';let line=notes.filter(n=>valid(n)&&name(n)===primary&&n.mel!==2&&!n.harmonyVoice&&!muted(n.r)).sort((a,b)=>a.t-b.t||b.m-a.m);
  if(!line.length)return report;line=line.filter((n,i)=>!i||n.t-line[i-1].t>.035);report.primary=primary;
@@ -31,7 +31,7 @@ function arrange(notes,{roles,INS,cAt,beatTime,o,L,bpm,poly,knowledge,primary,ke
  }
  // If an existing accompaniment doubles the dedicated lower parts, leave a single distinct voice instead of masking it.
  for(const n of notes){if(!valid(n)||name(n)===primary||excluded.test(name(n))||n.harmonyVoice)continue;if(added.some(h=>overlapping(n,h)&&Math.abs(n.m-h.m)<=1))n.v*=.55;else if(line.some(h=>overlapping(n,h)&&n.m>=h.m-2))n.v*=.75}
- notes.push(...added);notes.sort((a,b)=>a.t-b.t||a.m-b.m);report.added=added.length;report.coverage=report.covered/Math.max(1,report.anchors);report.doubleCoverage=report.doubleCovered/Math.max(1,report.anchors);return report;
+ notes.push(...added);notes.sort((a,b)=>a.t-b.t||a.m-b.m);report.added=added.length;report.polyphonicNotes=added.filter(n=>n.r.id===parent.id&&poly?.(n.r.id)).length;report.coverage=report.covered/Math.max(1,report.anchors);report.doubleCoverage=report.doubleCovered/Math.max(1,report.anchors);return report;
 }
 root.PBCLowerHarmony={version:2,arrange};
 })(typeof window==='object'?window:globalThis);

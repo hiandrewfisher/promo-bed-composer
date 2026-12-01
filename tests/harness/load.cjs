@@ -14,6 +14,7 @@ module.exports=function load(root){
   AudioContext:function(){return deep()},OfflineAudioContext:function(){return deep()},Worker:function(){return deep()},Blob:function(){},
   indexedDB:deep(),caches:deep(),crypto:require('crypto').webcrypto};
  ctx.document=deep();ctx.window=ctx;ctx.self=ctx;ctx.globalThis=ctx;
+ ctx.PBCKnowledge=require(path.join(root,'music-knowledge/compact.mjs'));
  vm.createContext(ctx);
  const errs=[];
  vm.runInContext(fs.readFileSync(path.join(root,'vendor/tonal.min.js'),'utf8'),ctx);

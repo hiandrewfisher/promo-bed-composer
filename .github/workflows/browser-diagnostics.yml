@@ -15,6 +15,7 @@ on:
       - sample-performance.js
       - studio-calibration.js
       - lower-harmony.js
+      - music-knowledge/**
       - tests/**
       - scripts/musicianship-report.cjs
       - .github/workflows/browser-diagnostics.yml
@@ -24,6 +25,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: node tests/verify-corpus-v9.mjs
       - run: node --check diagnostics.js
       - run: node tests/verify-studio-calibration.cjs
       - run: node tests/verify-lower-harmony.cjs
@@ -31,7 +33,6 @@ jobs:
       - run: node tests/verify-musicians.cjs
       - run: node tests/verify-ensemble-pocket.cjs
       - run: node tests/verify-vocabulary.cjs
-      - run: node tests/verify-corpus-v9.mjs
       - run: node tests/verify-sfz.cjs
       - run: node tests/verify-melody.cjs
       - run: node scripts/musicianship-report.cjs reports
