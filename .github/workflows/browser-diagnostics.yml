@@ -31,6 +31,7 @@ jobs:
       - run: node tests/verify-musicians.cjs
       - run: node tests/verify-ensemble-pocket.cjs
       - run: node tests/verify-vocabulary.cjs
+      - run: node tests/verify-corpus-v9.mjs
       - run: node tests/verify-sfz.cjs
       - run: node tests/verify-melody.cjs
       - run: node scripts/musicianship-report.cjs reports
