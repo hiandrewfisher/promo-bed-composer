@@ -293,7 +293,7 @@ export function stageReview(k,c,o,review){
  return {pass:!!valid&&mel.pass&&t.pass&&nov.pass,minimum:Math.min(...Object.values(scores)),scores,shaped,method:'stage-specific symbolic proxies; not listener quality'}
 }
 export function masterHeadroom(k,buffer,desired,ceiling=-1){
- if(!k?.joint||!buffer)return {target:desired};const a=buffer.getChannelData(0),b=buffer.numberOfChannels>1?buffer.getChannelData(1):a;let peak=0,e=0;for(let i=0;i<a.length;i++){const x=a[i],y=b[i];peak=Math.max(peak,Math.abs(x),Math.abs(y));e+=(x*x+y*y)*.5}const rms=10*Math.log10(e/Math.max(1,a.length)+1e-12),crest=20*Math.log10(Math.max(1e-9,peak))-rms,maximum=ceiling-crest+1.5,target=Math.min(desired,maximum);return {target:C(target,-28,-8),measuredCrest:crest,requested:desired,referenceCrest:k.joint.master.crest,method:'sample-peak headroom; at most 1.5 dB nominal peak compression'}
+ if(!k?.joint||!buffer)return {target:desired};const a=buffer.getChannelData(0),b=buffer.numberOfChannels>1?buffer.getChannelData(1):a;let peak=0,e=0;for(let i=0;i<a.length;i++){const x=a[i],y=b[i];peak=Math.max(peak,Math.abs(x),Math.abs(y));e+=(x*x+y*y)*.5}const rms=10*Math.log10(e/Math.max(1,a.length)+1e-12),crest=20*Math.log10(Math.max(1e-9,peak))-rms,maximum=ceiling-crest+1.5,target=Math.min(desired,maximum);return {target:Math.min(desired,maximum),measuredCrest:crest,requested:desired,referenceCrest:k.joint.master.crest,method:'sample-peak headroom; at most 1.5 dB nominal peak compression'}
 }
 export function measuredProduction(k,buffer){
  if(!buffer||!k?.joint)return null;const a=buffer.getChannelData(0),b=buffer.numberOfChannels>1?buffer.getChannelData(1):a,sr=buffer.sampleRate,W=Math.max(1,Math.round(sr*.5)),levels=[];let e=0,side=0,peak=0,xy=0,xx=0,yy=0,sx=0,sy=0,invalid=0;
