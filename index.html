@@ -1428,7 +1428,7 @@ function fingerprint(pc){if(!pc||!pc.mel||pc.mel.length<6)return null;const m=pc
  return{dens:u(dens,.35,2.6),sync:u(off/n,0,.55),leap:u(leap/Math.max(1,n-1),1,5.5),range:u(hi-lo,7,31),reg:u(sumM/n,52,76),
   chRate:u(chRate,.3,2.2),phrase:u(phr,3,16),durVar:u(sd/Math.max(.1,md),.1,1.1),turn:u(dirc/Math.max(1,n-1),.1,.6),short:u(short/n,0,.6),
   raw:{notes:n,beats:+beats.toFixed(1),perBeat:+dens.toFixed(2),lo,hi,chordsPerBar:+chRate.toFixed(2),phraseBeats:+phr.toFixed(1)}}}
-function vary(S0,o){const amt=(o.song||{}).variety??1;if(amt<=0)return S0;
+function vary(S0,o){const amt=(o.song||{}).variety??1;if(amt<=0)return S0;const fixed=!o.piece&&o.fixedK?window.PBCKnowledge.blueprint(o.fixedK,o.seed):null;
  const FP=fingerprint(o.piece),F0=o.faith??.7,EXAG=1+(1-F0)*2.1*amt,
   V=rng((o.seed^0x7a71e7)>>>0),n=o.blend?Object.keys(o.blend).filter(k=>G[k]&&o.blend[k]>0).length:1,
   // more genres turned up widens the range a bed may wander
@@ -1441,24 +1441,24 @@ function vary(S0,o){const amt=(o.song||{}).variety??1;if(amt<=0)return S0;
  if(/^(jazz|soul|gospel)$/.test(S.color)&&S0.color!==S.color&&chance(.78))S.color=S0.color;
  if(/^(jazz|gospel)$/.test(S.prog)&&S0.prog!==S.prog&&chance(.78))S.prog=S0.prog;
  // Preserve the genre's harmonic identity; expression scoring chooses suitable chord colors.
- const profile=Math.floor(V()*6);S.profile=profile;if(FP)S.melody=FP.leap>.55?'hook':FP.leap<.3?'lyric':S0.melody;else if(chance(.2))S.melody=S0.melody=='hook'?'lyric':'hook';
+ const profile=fixed?clamp(Math.round((fixed.density-.65)/4.35*5),0,5):Math.floor(V()*6);S.profile=profile;if(FP)S.melody=FP.leap>.55?'hook':FP.leap<.3?'lyric':S0.melody;else if(fixed)S.melody=fixed.hold>.83?'lyric':'hook';else if(chance(.2))S.melody=S0.melody=='hook'?'lyric':'hook';
  // tempo: a wider window than the genre's default
  {const c0=(S0.bpm[0]+S0.bpm[1])/2,sp=(S0.bpm[1]-S0.bpm[0])/2,shift=FP?(.5-FP.dens)*sp*.9*EXAG:0,c=c0+shift,wid=sp*(1+.45*w*EXAG);S.bpm=[Math.max(48,c-wid),Math.min(196,c+wid)]}
  // swing, push and drag drift a little
  {const sy=FP?FP.sync:V();S.sw=clamp((S0.sw||0)*(.7+.6*V())+(S0.sw?(sy-.5)*.12*EXAG:0),0,.6);S.push=clamp((S0.push??.3)+(sy-.5)*.5*EXAG,0,1);S.lag=(S0.lag||1)*(.9+.2*V())+(FP?(FP.dens-.5)*.1:0)}
  // each part: its pattern may come from a wider pool of the same kind, and optional parts come and go
  const elec=S0.slots?ELECG(S0.slots.ins):o.blend?null:ELECG(o.genre);
- const busy=FP?FP.dens*.6+FP.short*.4:V();
+ const busy=fixed?clamp(fixed.density/5,0,1):FP?FP.dens*.6+FP.short*.4:V();
  for(const rn in S0.roles){const r0=S0.roles[rn],r={...r0};
-  if(r0.pat&&r0.pat.length&&!r0.keep&&chance(.4*EXAG)){const pool=patPool(rn,elec===null?V()<.5:elec).filter(q=>!r0.pat.includes(q));if(pool.length)r.pat=[...r0.pat,pool[Math.floor(V()*pool.length)]]}
+  if(!fixed&&r0.pat&&r0.pat.length&&!r0.keep&&chance(.4*EXAG)){const pool=patPool(rn,elec===null?V()<.5:elec).filter(q=>!r0.pat.includes(q));if(pool.length)r.pat=[...r0.pat,pool[Math.floor(V()*pool.length)]]}
   if(r0.p!=null)r.p=clamp(r0.p*(.6+.8*V())*(.75+.5*busy),0,1);
   if(r0.p==null&&/^(riff|counter|color|pad2|dbl)$/.test(rn)&&chance(.15+.25*(1-busy)))r.p=.75;
   if(FP&&r0.reg){const sh=Math.round((FP.reg-.5)*(/^(bass|sub)$/.test(rn)?3:7)*EXAG);if(sh)r.reg=[clamp(r0.reg[0]+sh,20,100),clamp(r0.reg[1]+sh,24,104)]}
-  if(!r.keep&&r.pat?.length&&amt>.25){const pool=patPool(rn,elec===null?V()<.5:elec);if(pool.length&&V()<.65){const p=pool[Math.floor(V()*pool.length)];r.pat=[p,p,...r.pat]}}if(r.p!=null&&/^(counter|color|pad2|riff)$/.test(rn))r.p=clamp(r.p*[.45,.7,1,1.2,.8,1.35][profile],0,1);S.roles[rn]=r}
+  if(!fixed&&!r.keep&&r.pat?.length&&amt>.25){const pool=patPool(rn,elec===null?V()<.5:elec);if(pool.length&&V()<.65){const p=pool[Math.floor(V()*pool.length)];r.pat=[p,p,...r.pat]}}if(r.p!=null&&/^(counter|color|pad2|riff)$/.test(rn))r.p=clamp(r.p*[.45,.7,1,1.2,.8,1.35][profile],0,1);S.roles[rn]=r}
  // the mix itself breathes: width, warmth, air, glue and tilt differ per bed
  for(const[k,lo,hi]of[['side',.92,1.1],['sat',.7,1.35],['air',.8,1.25],['low',.9,1.12]])if(typeof S.master[k]=='number')S.master[k]=S.master[k]*(lo+(hi-lo)*V());
  if(typeof S.master.tilt=='number')S.master.tilt=clamp(S.master.tilt+(V()-.5)*.22*w,-.6,.6);
- S.fpPH=FP?(FP.phrase>.55?16:FP.phrase<.28?4:8):null;S.fpARC=FP?(.05+.16*FP.durVar)*EXAG:null;S.fpParts=FP?clamp(3+Math.round(busy*4.5),3,7):[3,4,5,6,4,7][profile];
+ S.fpPH=FP?(FP.phrase>.55?16:FP.phrase<.28?4:8):null;S.fpARC=FP?(.05+.16*FP.durVar)*EXAG:null;S.fpParts=fixed?clamp(3+Math.round(busy*4),3,7):FP?clamp(3+Math.round(busy*4.5),3,7):[3,4,5,6,4,7][profile];
  S.varied={profile:['Sparse','Pocket','Layered','Driving','Atmospheric','Full'][profile],source:FP?FP.raw:null,exaggeration:+EXAG.toFixed(2),amount:+w.toFixed(2),color:S.color,prog:S.prog,melody:S.melody,bpm:S.bpm.map(x=>+x.toFixed(1))};
  return S}
 function blendG(W,seed,opt){const ids=Object.keys(W||{}).filter(k=>G[k]&&W[k]>0).sort((a,b)=>W[b]-W[a]);if(!ids.length)return G.indie;if(ids.length==1)return G[ids[0]];
@@ -1880,8 +1880,8 @@ function arrangementOptions(o){const amount=clamp(o.song?.soul??o.emotion??1,0,5
 function emotionalClock(bl,ib,bb,vEnd,P,S){const time=window.PBCFifty.clock(P.fiftySeed,bl,ib,bb,vEnd,P.fiftyHarmony||[]);P.breathing={...time.info,phraseBeats:P.period};return time}
 
 /* ---------- composer: source composition + voice analysis + genre blueprint ---------- */
-function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=tools(R),S={...vary(o.blend?blendG(plan?.weights||o.blend,o.seed,{style:(o.song||{}).blendStyle,avoidGenres:o.avoidGenres,anchor:plan?.anchor}):G[o.genre]||G.indie,o)},A=o.A,L=o.L,ev=[],dr=[],SWEEPS=[],meta={genre:S.n};let LIFT=null;const fixedK=o.knowledgeModel?window.PBCKnowledge.generate(o.knowledgeModel,o.seed,{bpm:o.song?.bpm??(S.bpm[0]+S.bpm[1])/2}):null,baseExpression=expressionContext(o,S),directedExpression=fixedK&&!o.piece?window.PBCKnowledge.directExpression(fixedK,baseExpression,o.seed):baseExpression;const XP=window.PBCMusicians.chooseMood(window.PBCProducer.profile(o,directedExpression,plan),o,S);if(fixedK){XP.knowledge=fixedK;XP.corpusBlueprint=window.PBCKnowledge.blueprint(fixedK,o.seed);if(!o.piece){XP.values={...XP.values,...directedExpression.values};XP.period=directedExpression.period;XP.phase=directedExpression.phase}}XP.fiftySeed=window.PBCFifty.setup(o,S);XP.creative.genre.slots=S.slots||{harm:o.genre,groove:o.genre,ins:o.genre};S.modes={...S.modes};
- const corpusDirection=window.PBCKnowledge?.direction(XP.knowledge);
+function compose(o){const plan=window.PBCProducer.genre(o,G),R=rng(o.seed),H=tools(R),template=o.blend?blendG(plan?.weights||o.blend,o.seed,{style:(o.song||{}).blendStyle,avoidGenres:o.avoidGenres,anchor:plan?.anchor}):G[o.genre]||G.indie,fixedK=o.knowledgeModel?window.PBCKnowledge.generate(o.knowledgeModel,o.seed,{bpm:o.song?.bpm??(template.bpm[0]+template.bpm[1])/2}):null,S={...vary(template,{...o,fixedK})},A=o.A,L=o.L,ev=[],dr=[],SWEEPS=[],meta={genre:S.n};let LIFT=null;const baseExpression=expressionContext(o,S),directedExpression=fixedK&&!o.piece?window.PBCKnowledge.directExpression(fixedK,baseExpression,o.seed):baseExpression;const XP=window.PBCMusicians.chooseMood(window.PBCProducer.profile(o,directedExpression,plan),o,S);if(fixedK){XP.knowledge=fixedK;XP.corpusBlueprint=window.PBCKnowledge.blueprint(fixedK,o.seed);if(!o.piece){XP.values={...XP.values,...directedExpression.values};XP.period=directedExpression.period;XP.phase=directedExpression.phase}}XP.fiftySeed=window.PBCFifty.setup(o,S);XP.creative.genre.slots=S.slots||{harm:o.genre,groove:o.genre,ins:o.genre};S.modes={...S.modes};
+ const corpusDirection=window.PBCKnowledge?.direction(XP.knowledge);if(corpusDirection){const center=(S.bpm[0]+S.bpm[1])*.5;corpusDirection.tempo=[corpusDirection.tempo*.5,corpusDirection.tempo,corpusDirection.tempo*2].sort((a,b)=>Math.abs(a-center)-Math.abs(b-center))[0]}
  const autoFull=((o.seed>>>0)%7)/6,underFull=clamp((o.song||{}).underFull??(electronicPolicy(o)?.78+.12*autoFull:.54+.18*autoFull),0,1),afterFull=clamp((o.song||{}).afterFull??(.94+.06*(1-autoFull)),0,1),retain=(B,salt,base=0,cycle=0)=>{const q=cycle?mod(Math.round(B*16),Math.round(cycle*16)):Math.round(B*16);const h=Math.imul(q+1,0x9e3779b1)^Math.imul(salt+1,0x85ebca6b)^(o.seed>>>0);return (Math.imul(h^(h>>>16),0x45d9f3b)>>>0)/4294967296<base+(1-base)*underFull};
  // source: a public-domain score, or an original progression and hook
  let piece=o.piece||null;
