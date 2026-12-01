@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');require('../lower-harmony.js');
+const H=globalThis.PBCLowerHarmony,INS={sax:['Sax','a','rx','reed',48,90],piano:['Piano','b','rx','piano',21,108],high:['High wind','c','rx','pipe',70,98]};
+function run(id,kind,pitches,opts={}){const lead={name:'lead',id,kind,reg:[INS[id][4],INS[id][5]]},keys={name:'keys',id:'piano',kind:'piano',reg:[21,108]},roles={lead,keys},notes=pitches.map((m,i)=>({r:lead,m,B:i*2,d:1,t:i*1.5,dur:.7,v:.7,mel:1})),ctx={roles,INS,cAt:B=>({pcs:B<2?[0,4,7]:[2,5,9]}),beatTime:B=>B*.75,o:opts,L:4,bpm:80,poly:id=>id==='piano'};const report=H.arrange(notes,ctx);return{report,notes,roles,ctx}}
+for(const [id,kind,p] of [['sax','reed',[72,74]],['piano','piano',[72,74]],['high','pipe',[72,74]]]){
+const {report,notes,ctx}=run(id,kind,p),h=notes.filter(n=>n.harmonyVoice);assert.equal(h.length,4);assert(h.every(n=>n.m<n.harmonyAnchorMidi&&n.m<=72&&ctx.cAt(n.B).pcs.includes(n.m%12)&&n.m>=INS[n.r.id][4]&&n.m<=INS[n.r.id][5]));if(kind==='piano')assert.equal(report.polyphonicNotes,4);else assert.equal(report.independentPlayers,2);if(id==='high')assert(h.some(n=>n.r.id==='piano'))}
+assert.equal(run('sax','reed',[72,74],{song:{fullHarmony:0}}).report.added,0);
+const actual=require('./harness/load.cjs')(require('node:path').join(__dirname,'..')).ctx;
+const A={len:19,rate:3,pauses:[],onsets:[],f0:125,midi:48,pc:0,cents:0,hist:Array(12).fill(1),ph:[],range:[45,53],act:Array(380).fill(.3),actHop:.05,acf:[],energy:.4};
+let added=0,players=0,withHarmony=0;
+for(const g of actual.PBC.GENRES.slice(0,18)){const c=actual.PBC._compose({genre:g.id,emotion:1,seed:123+actual.PBC.GENRES.indexOf(g)*100003,L:25,A});const h=c.notes.filter(n=>n.harmonyVoice);for(const n of h){assert(n.m<n.harmonyAnchorMidi);assert(n.m<=72);assert(n.dur>0);assert(c.roles[n.r.name]);assert(c._cAt(n.B+1e-6).pcs.includes(((n.m%12)+12)%12));}added+=h.length;withHarmony+=+(h.length>0);players+=Object.values(c.roles).filter(r=>r.harmonyParent).length;}
+assert(withHarmony>=6,'harmony must survive the composer');console.log('Lower harmony:',{added,players,withHarmony});
