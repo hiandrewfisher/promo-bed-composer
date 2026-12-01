@@ -45,5 +45,7 @@ assert(html.includes('PBCInstrumentCalibration?.apply'),'calibration is applied 
 assert(html.includes('PBCInstrumentCalibration?.masterTarget'),'reference-family EQ is used by mastering');
 assert(html.includes('p.model=named'),'per-instrument physical model reaches sample-performance DSP');
 assert(html.includes('calibration:st.calibration||null'),'calibration is exposed in channel diagnostics');
+assert(html.includes('studioLeadSlot'),'melody fundamental is measured for instrument slotting');
+assert(html.includes('leadSlotDb:-2.5'),'melody masking cut is applied to non-lead buses');
 assert(performance.includes('bowedvibes:[.12,.30,.28,0]'));
 console.log('Resonance Studio calibration:',mappings.length,'instrument mappings, 20 profiles, 4 master families, strip DSP and runtime wiring PASS');
