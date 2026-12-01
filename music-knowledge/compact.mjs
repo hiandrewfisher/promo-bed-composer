@@ -1,4 +1,4 @@
-/* v6: shared conditional behaviors, no reference audio or per-song runtime lookup.
+/* v7: shared conditional behaviors, no reference audio or per-song runtime lookup.
    Observations come from mixtures. Scores are weak priors, not transcriptions. */
 const C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), sum=a=>a.reduce((s,x)=>s+x,0),
  mean=a=>sum(a)/Math.max(1,a.length), norm=a=>{const s=sum(a);return a.map(x=>s>0?x/s:1/a.length)},
@@ -43,15 +43,73 @@ export function generate(model,seed=1,context={}){
  if(h){const z=h.factor.map(()=>gauss(R));values=[...g.center,...h.extra].map((v,k)=>C(v+b.scale[k]*(sum(h.factor.map((f,j)=>f[k]*z[j]))+h.residual[k]*gauss(R))*.78,b.bounds[0][k],b.bounds[1][k]))}
  else values=g.center.map((x,j)=>x+g.variation[j]*(2*R()-1));
  const v=Object.fromEntries([...model.fields,...(b?.fields||[])].map((k,j)=>[k,values[j]])),power=norm(Array.from({length:model.bands.length-1},(_,j)=>Math.max(0,v['band'+j])));
- return {group:i,tone:toneProfiles(model)[i],tempo:Math.round(v.tempo),tonic:Math.floor(R()*12),majorProbability:C(v.majorFraction),periodicity:C(v.periodicity),rootChange:C(v.rootChange??1-g.root[0]),fluxContrast:C(v.fluxContrast??.1),sectionDb:v.sectionDb??0,confidence:h?.confidence??0,pitchWeights:norm(h?.chroma||Array(12).fill(1)),rootWeights:norm(g.root),groove:g.groove.map(norm),harmonics:g.harmonics.map(([f,n,w])=>({f,n,weights:norm(w)})),mix:{bands:model.bands,power,rms:v.rms,dynamicRange:Math.max(0,v.dynamicRange),crest:v.crest,side:C(v.side)},onsets:Math.max(0,v.onsets)};
+ return {group:i,temporal:temporal(model,i,seed),tone:toneProfiles(model)[i],tempo:Math.round(v.tempo),tonic:Math.floor(R()*12),majorProbability:C(v.majorFraction),periodicity:C(v.periodicity),rootChange:C(v.rootChange??1-g.root[0]),fluxContrast:C(v.fluxContrast??.1),sectionDb:v.sectionDb??0,confidence:h?.confidence??0,pitchWeights:norm(h?.chroma||Array(12).fill(1)),rootWeights:norm(g.root),groove:g.groove.map(norm),harmonics:g.harmonics.map(([f,n,w])=>({f,n,weights:norm(w)})),mix:{bands:model.bands,power,rms:v.rms,dynamicRange:Math.max(0,v.dynamicRange),crest:v.crest,side:C(v.side)},onsets:Math.max(0,v.onsets)};
 }
+
+function temporal(model,i,seed){
+ const m=model.temporal,g=m?.groups[i];if(!g)return null;
+ const R=prng(seed+'|temporal'),z=g.factor.map(()=>gauss(R)),v=g.center.map((x,j)=>C(x+m.scale[j]*(sum(g.factor.map((f,k)=>f[j]*z[k]))+g.residual[j]*gauss(R))*.7,m.bounds[0][j],m.bounds[1][j]));
+ return {...Object.fromEntries(m.fields.slice(0,9).map((f,j)=>[f,v[j]])),arc:v.slice(9),transitions:g.chordCandidateCounts,confidence:g.chordCandidateConfidenceMedian};
+}
+// The acoustic recurrence statistic guides the amount of variation, not a purported transcribed motif.
+export function writingProfile(k,p,bpm){
+ if(!k?.temporal)return p;
+ const t=k.temporal,variation=C((t.recurrenceRatio-.3)/.9),activity=C(k.onsets*60/Math.max(40,bpm)/2.5,.45,1.5),development=C(t.energyChange8s/5),density=C(p.density*(.45+.55*activity),.45,2.5);
+ return {...p,density,hold:C(p.hold*(1.04-.10*variation),.62,.98),span:C(p.span*(.85+.30*development),5,13),contrast:C(.20+.70*development,.2,.85),returnGoal:.9-.27*variation,answerGoal:.58-.23*variation,chorusGoal:.72-.27*variation,knowledge:k};
+}
+export function transitionScore(k,a,b){
+ const t=k?.temporal;if(!t||!a||!b||!Number.isFinite(a.root)||!Number.isFinite(b.root))return 0;
+ const quality=x=>x.pcs.includes(pc(x.root+3))&&!x.pcs.includes(pc(x.root+4))?1:0,
+ q=quality(a),r=quality(b),d=pc(b.root-a.root),row=t.transitions[q],n=sum(row.flat()),count=row[r][d];
+ // Sparse, mixture-derived candidate triads are deliberately smoothed and confidence weighted.
+ return C(Math.log((count+2)/(n/24+2))*t.confidence*.08,-.07,.07);
+}
+function arcGain(k,time,L){
+ const a=k?.temporal?.arc;if(!a||!(L>0))return 1;
+ // Ignore source intro/outro attenuation. Short beds need continuous audible music.
+ const x=1+C(time/L,0,1)*5,i=Math.min(5,Math.floor(x)),u=x-i,center=mean(a.slice(1,7)),db=a[i]*(1-u)+a[i+1]*u-center,span=C(k.temporal.energyChange8s*.45,.35,2);
+ return 10**(C(db*.35,-span,span)/20);
+}
+export function performanceShape(k,notes,o){
+ if(!k?.temporal)return {adjusted:0};
+ let adjusted=0;for(const n of notes){if(n.skip||n.r?.fx||n.opening||!n.pressure||o.ch?.[n.r?.name]?.dyn!=null)continue;
+ const p=n.pressure,focus=C(n.phraseFocus??.4),gain=arcGain(k,n.t,o.L),strength=C((o.emotion??1)/3,0,1),force=C((p.force??n.v)*(.85+.15*gain),.04,1);
+ p.force=force;if(Array.isArray(p.points))p.points=p.points.map((x,i)=>C(x*(1+strength*.10*(gain-1)+.035*(focus-.4)*Math.sin(Math.PI*i/Math.max(1,p.points.length-1))),.04,1.6));adjusted++}
+ return {adjusted};
+}
+// Score a symbolic proxy for sustained musical identity and contrast; not an acoustic metric.
+export function compositionReview(k,c,L){
+ const events=[...(c.notes||[]),...(c.hits||[])].filter(e=>!e.skip&&!e.r?.fx&&!e.uni&&!e.sym&&!e.opening&&Number.isFinite(e.t));
+ if(!k?.temporal||events.length<3||L<4)return {score:50,available:false};
+ const bins=Array.from({length:Math.max(1,Math.min(60,Math.ceil(L/4)))},()=>new Float64Array(16));
+ for(const e of events){const b=bins[Math.min(bins.length-1,Math.max(0,Math.floor(e.t/4)))],v=(e.v??.5)**2;b[0]+=v;b[1]++;if(Number.isFinite(e.m))b[2+pc(e.m)]+=v;else b[14]+=v;b[15]+=Math.max(0,e.dur??.1)*v}
+ const f=bins.map(b=>[Math.log1p(b[0]),Math.log1p(b[1]),...norm(Array.from(b.slice(2,14))),b[14]/Math.max(.01,b[0]),b[15]/Math.max(.01,b[0])]);
+ const dist=(a,b)=>Math.sqrt(mean(a.map((x,i)=>(x-b[i])**2))),adj=f.slice(1).map((x,i)=>dist(x,f[i])),far=f.map((x,i)=>Math.min(...f.filter((_,j)=>Math.abs(i-j)>=3).map(y=>dist(x,y)))).filter(Number.isFinite);
+ const ratio=far.length?mean(far)/Math.max(.02,mean(adj)):null,
+ recurrence=ratio==null?.7:1-C(Math.abs(Math.log((ratio+.1)/(k.temporal.recurrenceRatio+.1)))/2),
+ occupancy=bins.filter(b=>b[1]>0).length/bins.length,
+ rate=new Set(events.map(e=>Math.round(e.t/.075))).size/L,
+ density=1-C(Math.max(0,Math.abs(log((rate+.5)/(k.onsets+.5)))-.4)/1.5),
+ score=100*(.42*recurrence+.36*density+.22*occupancy);
+ return {score:rnd(score),available:true,recurrenceProxy:ratio==null?null:rnd(ratio),densityProxy:rnd(rate),occupancy:rnd(occupancy)};
+}
+// Actual final PCM: assess temporal loudness continuity and spectral distance without training or waveform matching.
+export function audioReview(k,buffer,measuredBands,targetBands){
+ if(!k?.temporal||!buffer)return null;
+ const sr=buffer.sampleRate,a=buffer.getChannelData(0),b=buffer.numberOfChannels>1?buffer.getChannelData(1):a,win=Math.max(1,Math.floor(sr)),levels=[];
+ for(let i=0;i<a.length;i+=win){let e=0,n=0;for(let j=i;j<Math.min(a.length,i+win);j+=8){e+=(a[j]*a[j]+b[j]*b[j])*.5;n++}levels.push(10*Math.log10(e/Math.max(1,n)+1e-12))}
+ const core=levels.slice(1,-1),delta=core.slice(1).map((v,i)=>Math.abs(v-core[i])),active=core.filter(v=>v>-60),med=x=>x.length?[...x].sort((a,b)=>a-b)[x.length>>1]:0;
+ const relative=x=>x.map(v=>v-mean(x.slice(4,10))),m=relative(measuredBands),t=relative(targetBands),error=Math.sqrt(mean(m.map((v,i)=>(v-t[i])**2)));
+ return {bandErrorDb:rnd(error),energyChange1s:rnd(med(delta)),activeFraction:rnd(active.length/Math.max(1,core.length)),referenceEnergyChange1s:k.temporal.energyChange1s,method:'actual PCM diagnostics; not a perceptual score'};
+}
+
 const rel=(w,i)=>C(log((w[i]+.025)/(1/w.length+.025)),-1,1),
  slot=B=>Math.floor(pcBeat(B)*8)%8,pcBeat=B=>((B%1)+1)%1;
 export function harmonyScore(k,arr,key){
  if(!k||!arr.length)return 0;const w=norm(k.rootWeights.map((x,i)=>i?x:0)),motion=[],color=[];
  for(let i=0;i<arr.length;i++){const a=arr[i],n=arr[(i+1)%arr.length],d=pc(n.root-a.root);if(d)motion.push(rel(w,d));color.push(mean(a.pcs.map(p=>rel(k.pitchWeights,pc(p-key)))))}
  // Nonzero root transitions only; stationary mixture estimates cannot set chord durations.
- return C(.055*mean(motion)+.035*k.confidence*mean(color),-.09,.09);
+ return C(.12*mean(motion)+.07*k.confidence*mean(color)+mean(arr.slice(1).map((b,i)=>transitionScore(k,arr[i],b))),-.22,.22);
 }
 export function phraseScore(k,p,d,arr,key){
  if(!k||!p.length)return 0;const pitch=mean(p.map(m=>rel(k.pitchWeights,pc(m-key)))),rhythm=mean(arr.map((e,i)=>{const x=C(d[i]/Math.max(.15,arr[i+1]?arr[i+1].B-e.B:d[i]),0,1);return (x-.5)*rel(k.groove[1],slot(e.B))}));
@@ -65,7 +123,7 @@ export function durationVariant(k,d,arr,end,variant){
 export function perform(k,events,o,drumGroup){
  if(!k||o.song?.feel===0)return {adjusted:0};const parts=new Map(),strength=C((o.song?.feel??1)*(.25+.55*k.periodicity),0,1);let adjusted=0;
  for(const e of events){if(e.skip||e.opening||e.uni||e.sym||e.r?.fx||!Number.isFinite(e.B)||!Number.isFinite(e.v)||e.v<=0)continue;const name=e.r?.name??drumGroup?.[e.n]??'perc';if(name==='fx'||name==='mech'||o.ch?.[name]?.dyn!=null)continue;const a=parts.get(name)||[];a.push(e);parts.set(name,a)}
- for(const [name,a]of parts){const band=/^(bass|sub|kick|tom)/.test(name)?0:/^(hat|cym|perc)/.test(name)?2:1,weights=a.map(e=>1+strength*(.10*rel(k.groove[band],slot(e.B))+.035*(e.phraseFocus??.4))),before=sum(a.map(e=>e.v**2)),after=sum(a.map((e,i)=>(e.v*weights[i])**2)),gain=Math.sqrt(before/Math.max(1e-12,after));for(let i=0;i<a.length;i++){const e=a[i],v=C(e.v*C(weights[i]*gain,.88,1.12),.04,1);if(Math.abs(v-e.v)>1e-5)adjusted++;e.v=v}}
+ for(const [name,a]of parts){const band=/^(bass|sub|kick|tom)/.test(name)?0:/^(hat|cym|perc)/.test(name)?2:1,weights=a.map(e=>arcGain(k,e.t,o.L)*(1+strength*(.16*rel(k.groove[band],slot(e.B))+.055*(e.phraseFocus??.4)))),before=sum(a.map(e=>e.v**2)),after=sum(a.map((e,i)=>(e.v*weights[i])**2)),gain=Math.sqrt(before/Math.max(1e-12,after));for(let i=0;i<a.length;i++){const e=a[i],v=C(e.v*C(weights[i]*gain,.82,1.18),.04,1);if(Math.abs(v-e.v)>1e-5)adjusted++;e.v=v}}
  return {adjusted,roles:parts.size};
 }
 export function arrangementScore(k,c,L){
@@ -79,13 +137,13 @@ function project(k,ranges){
 export function balance(k,spec,out,bands,o,lead){
  if(!k||o.mineBuf||!out.g)return null;const names=Object.keys(spec).filter(n=>n!=='mine'),target=norm(project(k,bands)),base={...out.g},g=out.g;let moves=0;
  if(names.length<2||names.some(n=>Array.from(spec[n]).some(x=>!Number.isFinite(x))))return null;
- const loss=()=>{const x=norm(target.map((_,i)=>sum(names.map(n=>spec[n][i]*10**((g[n]||0)/10)))));return mean(x.map((v,i)=>(log(v+.025)-log(target[i]+.025))**2))+.04*mean(names.map(n=>((g[n]||0)-(base[n]||0))**2))};
- let best=loss(),before=best;for(let pass=0;pass<2;pass++)for(const n of names){if(n===lead||o.ch?.[n]?.lvl!=null||/^(fx|mech|harm_)/.test(n))continue;const v=g[n]||0;let chosen=v;for(const d of [-.6,.6]){const a=C(v+d,Math.max(-26,(base[n]||0)-1.2),Math.min(/^(bass|sub|drums)$/.test(n)?2:12,(base[n]||0)+1.2));if(Math.abs(a-(base[n]||0))>1.201)continue;g[n]=a;const z=loss();if(z<best-1e-8){best=z;chosen=a}}g[n]=chosen;if(chosen!==v)moves++}
+ const loss=()=>{const x=norm(target.map((_,i)=>sum(names.map(n=>spec[n][i]*10**((g[n]||0)/10)))));return mean(x.map((v,i)=>(log(v+.025)-log(target[i]+.025))**2))+.025*mean(names.map(n=>((g[n]||0)-(base[n]||0))**2))};
+ let best=loss(),before=best;for(let pass=0;pass<3;pass++)for(const n of names){if(n===lead||o.ch?.[n]?.lvl!=null||/^(fx|mech|harm_)/.test(n))continue;const v=g[n]||0;let chosen=v;for(const d of [-.6,.6]){const a=C(v+d,Math.max(-26,(base[n]||0)-1.8),Math.min(/^(bass|sub|drums)$/.test(n)?2:12,(base[n]||0)+1.8));if(Math.abs(a-(base[n]||0))>1.801)continue;g[n]=a;const z=loss();if(z<best-1e-8){best=z;chosen=a}}g[n]=chosen;if(chosen!==v)moves++}
  return {before:rnd(before),after:rnd(best),moves,method:'bounded decoded-sample energy estimate'};
 }
 export function masterTarget(k,bands,existing){
  if(!k)return existing;const t=project(k,bands.map(f=>[f/Math.SQRT2,f*Math.SQRT2])).map(x=>10*Math.log10(Math.max(1e-8,x))),valid=bands.map((f,i)=>f>=125&&f<=2000?i:-1).filter(i=>i>=0),offset=mean(valid.map(i=>existing[i]-t[i]));
- return existing.map((x,i)=>bands[i]*Math.SQRT2>k.mix.bands.at(-1)?x:x+C((t[i]+offset-x)*.28,-2,2));
+ return existing.map((x,i)=>bands[i]*Math.SQRT2>k.mix.bands.at(-1)?x:x+C((t[i]+offset-x)*.65,-4,4));
 }
 // Sample-local analysis is a bounded, disposable cache, not training.
 const sampleColorCache=new WeakMap();
@@ -108,7 +166,7 @@ export function instrumentColor(k,buffer,n,rate=1,percussive=false){
  hz=C(percussive?3200:frequency*3.5,850,5600),measured=sampleColor(buffer,hz/rate),
  force=C(n.pressure?.force??n.v??.5),sustained=!percussive&&n.dur>.22&&/^(reed|pipe|brass|bow|solo|ens|ss|rd|tb|synpad|synlead|synbrass|synth|organ|pad|voice)$/.test(n.r?.kind||''),
  guard=measured>.30?-.7*C((measured-.30)/.30):0,
- base=C(pref+guard,-1.6,1.3),p=n.pressure?.points||[1,1,1,1],duration=Math.max(.015,percussive?Math.min(.22,buffer.duration/rate):n.dur||.1),
+ base=C(pref*1.4+guard,-2.0,1.6),p=n.pressure?.points||[1,1,1,1],duration=Math.max(.015,percussive?Math.min(.22,buffer.duration/rate):n.dur||.1),
  g=Array.from({length:4},(_,j)=>C(base*(j===0?.35:1)+(sustained?C((p[j]??1)-1,-.5,.5)*.9:0)+(j>0?.20*(force-.5):0),-1.8,1.5));
  return {hz,g,duration,measured,sustained};
 }
@@ -119,4 +177,4 @@ export function colorNode(Ctx,input,k,buffer,n,rate,start,percussive=false){
  input.connect(f);return f;
 }
 let pending;
-export function load(){return pending??=(fetch(new URL('./model.json?v=6',import.meta.url),{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Musical knowledge '+r.status);return r.json()}).then(m=>{if(m.behavior?.schema!=='music-knowledge/behavior/1'||m.behavior.groups.length!==m.groups.length)throw Error('Musical knowledge model version mismatch');return m}).catch(e=>{pending=null;throw e}))}
+export function load(){return pending??=(fetch(new URL('./model.json?v=7',import.meta.url),{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Musical knowledge '+r.status);return r.json()}).then(m=>{if(m.behavior?.schema!=='music-knowledge/behavior/1'||m.behavior.groups.length!==m.groups.length||m.temporal?.count!==m.count||m.temporal.groups.length!==m.groups.length)throw Error('Musical knowledge model version mismatch');return m}).catch(e=>{pending=null;throw e}))}
