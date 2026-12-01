@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const pc=m=>((m%12)+12)%12,C=(x,a,b)=>Math.max(a,Math.min(b,x)),excluded=/^(bass|sub|drum|kick|snare|hat|cym|tom|perc|fx|mech|mine|harm)/;
-function arrange(notes,{roles,INS,cAt,beatTime,o,L,bpm,poly,knowledge,primary}){
+function arrange(notes,{roles,INS,cAt,beatTime,o,L,bpm,poly,knowledge,primary,key}){
  const report={version:2,anchors:0,added:0,independentPlayers:0,covered:0,doubleCovered:0,skippedRange:0,primary:null};if(o.mineOnly||o.song?.fullHarmony===0||o.song?.harm===0)return report;
  const name=n=>n.r?.name||'',muted=r=>o.ch?.[r.name]?.mute||o.ch?.[r.name.replace(/2$/,'')]?.mute,valid=n=>!n.skip&&!n.r?.fx&&!n.uni&&!n.sym&&Number.isFinite(n.m)&&n.dur>.055,cast=Object.values(roles).filter(r=>!r.fx&&!excluded.test(r.name)&&!muted(r)&&INS[r.id]);
  primary=primary||'lead';let line=notes.filter(n=>valid(n)&&name(n)===primary&&n.mel!==2&&!n.harmonyVoice&&!muted(n.r)).sort((a,b)=>a.t-b.t||b.m-a.m);
@@ -18,7 +18,7 @@ function arrange(notes,{roles,INS,cAt,beatTime,o,L,bpm,poly,knowledge,primary}){
  const ps=[];for(let m=n.m-3;m>=Math.max(34,n.m-25);m--)if(pcs.includes(pc(m))&&pc(m)!==pc(n.m))ps.push(m);
  const candidates=[];for(const hi of ps)for(const lo of ps){if(hi-lo<(lo<52?4:3)||pc(lo)===pc(hi))continue;
  const motion=(m,j)=>prev[j]==null?0:Math.abs(m-prev[j]),gap=n.m-hi,span=n.m-lo,rootBonus=pc(lo)===pc(ch.root??lo)?-.4:0,parallel=(j,m)=>i&&prev[j]!=null&&Math.sign(n.m-line[i-1].m)===Math.sign(m-prev[j])&&m!==prev[j]&&pc(n.m-m)===7&&pc(line[i-1].m-prev[j])===7?.8:0;
- const key=Number.isFinite(o.song?.key)?o.song.key:knowledge?.tonic??0,rank=.23*(motion(hi,0)+motion(lo,1))+.18*Math.abs(gap-5)+.12*Math.abs(span-12)+.5*+(lo<43)+rootBonus+parallel(0,hi)+parallel(1,lo)-.5*(w[pc(hi-key)]+w[pc(lo-key)]);
+ const rootKey=Number.isFinite(key)?key:knowledge?.tonic??0,lowEnergy=(knowledge?.mix?.power?.[0]??0)+(knowledge?.mix?.power?.[1]??0),rank=.23*(motion(hi,0)+motion(lo,1))+.18*Math.abs(gap-5)+ .12*Math.abs(span-(11+3*lowEnergy))+.5*+(lo<43)+rootBonus+parallel(0,hi)+parallel(1,lo)-.5*(w[pc(hi-rootKey)]+w[pc(lo-rootKey)]);
  candidates.push({hi,lo,rank})}
  candidates.sort((a,b)=>a.rank-b.rank);let chosen=0;
  for(const pair of candidates){const ms=[pair.hi,pair.lo];if(ms.some((m,j)=>lanes[j]&&(m<INS[lanes[j].id][4]||m>INS[lanes[j].id][5])))continue;
