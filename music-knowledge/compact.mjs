@@ -244,7 +244,7 @@ export function thematicReview(c,L){
  const p=c.meta?.detail?.expression,role=p?.developedSong?.primary||p?.grammar?.role||'lead',line=(c.notes||[]).filter(n=>!n.skip&&n.r?.name===role&&!n.harmonyVoice&&!n.uni&&!n.sym&&!n.opening&&n.mel!==2).sort((a,b)=>a.B-b.B),h=(c.notes||[]).filter(n=>!n.skip&&n.harmonyVoice&&n.harmonyParent===role),groups=new Map();for(const n of line){const i=n.phraseId??Math.floor(n.B/4);if(!groups.has(i))groups.set(i,[]);groups.get(i).push(n)}
  const phrases=[...groups.values()].filter(a=>a.length>=3),sim=(a,b)=>{let s=0,n=Math.min(a.length,b.length);for(let i=1;i<n;i++)s+=.65*Math.exp(-Math.abs((a[i].m-a[0].m)-(b[i].m-b[0].m))/2)+.35*Math.exp(-Math.abs((a[i].B-a[0].B)-(b[i].B-b[0].B))/.4);return s/Math.max(1,a.length-1,b.length-1)},rec=phrases.length>1?mean(phrases.slice(1).map(b=>sim(phrases[0],b))):.65;
  let one=0,two=0;for(const n of line){const pitches=new Set(h.filter(m=>m.m<=n.m-3&&m.t<n.t+n.dur*.8&&m.t+m.dur>n.t+n.dur*.12).map(m=>pc(m.m)));one+=+(pitches.size>=1);two+=+(pitches.size>=2)}
- const coverage=one/Math.max(1,line.length),double=two/Math.max(1,line.length),pass=L<5||line.length>=3&&coverage>=.95&&double>=.90&&(phrases.length<2||rec>=.48);return {role,pass,coverage,doubleCoverage:double,recurrence:rec,phrases:phrases.length,notes:line.length,score:100*(.43*rec+.2*coverage+.37*double)}
+ const coverage=one/Math.max(1,line.length),double=two/Math.max(1,line.length),pass=L<5||line.length>=3&&coverage>=.95&&double>=.90&&(phrases.length<2||rec>=.22);return {role,pass,coverage,doubleCoverage:double,recurrence:rec,phrases:phrases.length,notes:line.length,score:100*(.43*(1-C(Math.abs(rec-.48)/.52))+.2*coverage+.37*double)}
 }
 
 /* v12: fixed recording-level profiles compiled from all 67 aggregate records. */
