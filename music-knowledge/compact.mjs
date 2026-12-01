@@ -301,3 +301,22 @@ export function measuredProduction(k,buffer){
  const sorted=levels.slice().sort((x,y)=>x-y),at=p=>{if(!sorted.length)return -120;const i=(sorted.length-1)*p;return sorted[Math.floor(i)]+(sorted[Math.ceil(i)]-sorted[Math.floor(i)])*(i%1)},rms=at(.5),spread=at(.9)-at(.1),crest=20*Math.log10(Math.max(1e-9,peak))-10*Math.log10(e/Math.max(1,a.length)+1e-12),n=Math.max(1,a.length-invalid),correlation=C((xy-sx*sy/n)/Math.sqrt(Math.max(1e-12,(xx-sx*sx/n)*(yy-sy*sy/n))),-1,1),observed={rms,spread,crest,side:side/Math.max(1e-12,e),correlation},targets=k.joint.targets,scores={};for(const key of Object.keys(observed)){const [lo,,hi]=jointCorpus.bounds[key],scale=Math.max(.01,(hi-lo)*.5);scores[key]=100*Math.exp(-.5*((observed[key]-targets[key])/scale)**2)}
  return {observed,targets:Object.fromEntries(Object.keys(observed).map(key=>[key,targets[key]])),scores,minimum:Math.min(...Object.values(scores)),peakDb:20*Math.log10(Math.max(1e-9,peak)),invalid,pass:!invalid&&peak>1e-6&&peak<=1.001,method:'native-rate PCM half-second RMS quantiles, full sample peak/crest, stereo energy and correlation; not LUFS or true peak'}
 }
+
+/* Bounded spectral audit at the reference analysis rate and FFT size.
+   Sparse windows, not a substitute for a full reference STFT. */
+export function spectralAudit(k,buffer){
+ if(!k?.joint||!buffer?.getChannelData)return null;
+ const a=buffer.getChannelData(0),b=buffer.numberOfChannels>1?buffer.getChannelData(1):a,sr=buffer.sampleRate,N=4096,ref=22050,ratio=sr/ref,bands=k.mix.bands,acc=new Float64Array(bands.length-1),re=new Float64Array(N),im=new Float64Array(N),window=Float64Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(N-1))),centroids=[],flat=[],section=[],count=Math.max(1,Math.min(64,Math.floor(a.length/sr*2))),bin=Int16Array.from({length:N/2+1},(_,i)=>bands.findIndex((x,j)=>j<bands.length-1&&i*ref/N>=x&&i*ref/N<bands[j+1]));
+ const reverse=new Uint16Array(N);for(let i=1,j=0;i<N;i++){let bit=N>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;reverse[i]=j}
+ for(let w=0;w<count;w++){
+ const center=(w+.5)*a.length/count,start=center-N*ratio*.5;im.fill(0);
+ for(let i=0;i<N;i++){const pos=start+i*ratio;let v=0,weight=0;const base=Math.floor(pos),cut=Math.min(1,ref/sr);for(let j=-6;j<=6;j++){const idx=base+j,d=idx-pos;if(idx<0||idx>=a.length)continue;const z=Math.PI*d*cut,ww=(Math.abs(z)<1e-8?1:Math.sin(z)/z)*(.5+.5*Math.cos(Math.PI*d/7));v+=(a[idx]+b[idx])*.5*ww;weight+=ww}re[reverse[i]]=window[i]*v/Math.max(.001,weight)}
+ for(let len=2;len<=N;len*=2){const h=len/2;for(let j=0;j<h;j++){const co=Math.cos(-2*Math.PI*j/len),si=Math.sin(-2*Math.PI*j/len);for(let i=j;i<N;i+=len){const z=i+h,x=re[z]*co-im[z]*si,y=re[z]*si+im[z]*co;re[z]=re[i]-x;im[z]=im[i]-y;re[i]+=x;im[i]+=y}}}
+ let mag=0,freq=0,logs=0,power=0;for(let i=0;i<=N/2;i++){const m=Math.hypot(re[i],im[i]),p=m*m;mag+=m;freq+=m*i*ref/N;logs+=Math.log(m+1e-8);power+=p;if(bin[i]>=0)acc[bin[i]]+=p}if(mag>1e-6){centroids.push(freq/mag);flat.push(Math.exp(logs/(N/2+1))/(mag/(N/2+1)+1e-10));section.push(10*Math.log10(power+1e-12))}
+ }
+ const median=a=>{a=[...a].sort((x,y)=>x-y);return a[Math.floor(a.length/2)]??0},power=norm(Array.from(acc)),target=k.mix.power,error=Math.sqrt(mean(power.map((x,i)=>(10*Math.log10((x+.001)/(target[i]+.001)))**2))),centroid=median(centroids),flatness=median(flat),score=100*Math.exp(-.5*(error/6)**2);
+ return {windows:count,bandPower:power,referenceBandPower:target,bandErrorDb:error,centroid,flatness,referenceCentroid:k.joint.targets.centroid,referenceFlatness:k.joint.targets.flatness,score,method:'sparse windowed-sinc resampling, 4096 FFT, reference band edges; approximate full-recording statistics'}
+}
+export function finalStageReview(symbolic,production,spectrum,trace,primary){
+ if(!production)return null;const events=(trace?.events||[]).filter(x=>x.flags?.melody||x.flags?.harmony),recorded=events.filter(x=>x.actualSources?.length).length,coverage=recorded/Math.max(1,events.length),scores={...(symbolic?.scores||{}),recording:100*coverage,mix:spectrum?.score??0,master:production.minimum};return {scores,minimum:Math.min(...Object.values(scores)),pass:production.pass&&events.length>0&&coverage>=.95,recordedEvents:recorded,expectedEvents:events.length,method:'recorded sample routing plus measured PCM and spectral proxies; not perceptual quality'}
+}
