@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as K from '../music-knowledge/compact.mjs';
+const m=JSON.parse(fs.readFileSync(new URL('../music-knowledge/model.json',import.meta.url),'utf8'));
+let count=0;for(let f=0;f<7;f++)for(let seed=1;seed<=12;seed++){const x=K.generate(m,seed,{family:f}),y=K.recordingDirection(x,seed,{family:f},m),z=K.V9.extend(K.jointDirection(y),45);assert.equal(x.group,f);assert.equal(y.group,f);assert.ok(Number.isFinite(z.extended.lufs));assert.ok(K.directHarmony(z,[0,2,4,5,7,9,11],seed).length);assert.ok(Number.isFinite(K.pitchCost(z,64,62,2,0,0,{pcs:[0,4,7]},1)));assert.deepEqual(K.V9.pathPlan(z,'keys',seed,.3),K.V9.pathPlan(z,'keys',seed,.3));count++}const sr=44100,pcm=new Float32Array(sr).map((_,i)=>.2*Math.sin(i*2*Math.PI*1000/sr));const b={sampleRate:sr,length:sr,numberOfChannels:2,getChannelData:()=>pcm};assert.ok(Math.abs(K.V9.loudness(b).lufs+13.98)<1);console.log('Corpus family, conditional grammar and loudness checks:',count);
