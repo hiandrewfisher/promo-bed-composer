@@ -13,7 +13,7 @@ export function fit(score,beats,key=score.key){
  notes.sort((a,b)=>a.B-b.B||a.m-b.m);chords.sort((a,b)=>a.B-b.B);if(!notes.some(n=>n.role==='lead')||!chords.length)throw Error('Selected sections contain no lead or harmony');return{...score,key,beats,notes,chords,blocks}
 }
 export function chordAt(plan,B){return plan.chords.findLast(c=>c.B<=B+.000001)||plan.chords[0]}
-export function nextChord(plan,B){return plan.chords.find(c=>c.B>B+.00001)?.B??plan.beats}
+export function nextChord(plan,B){return plan.chords.find(c=>c.B>B+.00001)?.B??(B>=plan.beats-.00001?B+4:plan.beats)}
 function range(r,INS){return[Math.ceil(Math.max(r.reg?.[0]??0,INS?.[r.id]?.[4]??0)),Math.floor(Math.min(r.reg?.[1]??127,INS?.[r.id]?.[5]??127))]}
 function octave(m,l,h){let best=null,d=Infinity;for(let q=l;q<=h;q++)if(pc(q)===pc(m)&&Math.abs(q-m)<d){best=q;d=Math.abs(q-m)}return best}
 export function apply(ev,dr,{plan,roles,primary,INS,group,keepFX=true,percussion=true}){
