@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: node music-knowledge/abundant-test.mjs
       - run: node tests/verify-corpus-v9.mjs
       - run: node --check diagnostics.js
       - run: node tests/verify-studio-calibration.cjs
