@@ -12,9 +12,9 @@ function arrange(notes,{roles,INS,cAt,beatTime,o,L,bpm,poly,knowledge,primary,ke
  const candidates=[parent,...cast.filter(r=>r!==parent)].filter(r=>playable(r)&&!(INS[r.id][2]==='sy'&&INS[parent.id][2]!=='sy'));candidates.sort((a,b)=>(a===parent?-100:a.kind===parent.kind?-15:/^(keys|pad)/.test(a.name)?-6:0)-(b===parent?-100:b.kind===parent.kind?-15:/^(keys|pad)/.test(b.name)?-6:0));const r=candidates[0];if(!r)return null;const i=INS[r.id],out={...r,name:id,reg:[i[4],Math.min(i[5],76)],drift:0,pan:lane?.12:-.12,harmv:1,harmonyParent:parent.name,harmonyLane:lane};roles[id]=out;lanes[lane]=out;report.independentPlayers++;return out}
  const overlapping=(a,b)=>a.t<b.t+b.dur-.025&&a.t+a.dur>b.t+.025;
  // Replace previously generated optional harmony beneath this tune; preserve written chordal accompaniment.
- for(let i=notes.length-1;i>=0;i--)if(notes[i].harmonyVoice&&notes[i].harmonyParent===primary&&!notes[i].opening)notes.splice(i,1);
+ for(let i=notes.length-1;i>=0;i--)if(notes[i].harmonyVoice&&notes[i].harmonyParent===primary&&!notes[i].opening&&!notes[i].sourceHarmony)notes.splice(i,1);
  for(let i=0;i<line.length;i++){const n=line[i],ch=cAt(n.B+1e-6),pcs=[...new Set(ch?.pcs?.map(pc)||[])];if(pcs.length<2)continue;report.anchors++;
- const a=n.t,b=Math.min(L,n.t+n.dur,line[i+1]?.t??L),available=b-a;if(available<.055)continue;
+ const a=n.t,b=Math.min(L,n.t+n.dur,line[i+1]?.t??L),available=b-a;if(available<.055)continue;const written=notes.filter(h=>h.sourceHarmony&&h.harmonyParent===primary&&h.m<=n.m-3&&h.t<n.t+n.dur*.8&&h.t+h.dur>n.t+n.dur*.12);if(new Set(written.map(h=>pc(h.m))).size>=2){report.covered++;report.doubleCovered++;continue}
  const ps=[];for(let m=n.m-3;m>=Math.max(34,n.m-25);m--)if(pcs.includes(pc(m))&&pc(m)!==pc(n.m))ps.push(m);
  const candidates=[];for(const hi of ps)for(const lo of ps){if(hi-lo<(lo<52?4:3)||pc(lo)===pc(hi))continue;
  const motion=(m,j)=>prev[j]==null?0:Math.abs(m-prev[j]),gap=n.m-hi,span=n.m-lo,rootBonus=pc(lo)===pc(ch.root??lo)?-.4:0,parallel=(j,m)=>i&&prev[j]!=null&&Math.sign(n.m-line[i-1].m)===Math.sign(m-prev[j])&&m!==prev[j]&&pc(n.m-m)===7&&pc(line[i-1].m-prev[j])===7?.8:0;
