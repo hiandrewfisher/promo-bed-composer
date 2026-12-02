@@ -9,9 +9,9 @@ export function plan(k,label,seed,library){
  const weight=x=>{const desired=name==='pad'?1:name==='lead'?h:name==='pulse'?1-h:h*.6;return (1-.65*Math.abs(+x.sustain-desired))*(1-.38*Math.abs(x.brightness-j.recording.brightness))*(x.deep?2.5:1)};
  const ranked=pool.map(x=>({id:x.id,rank:-Math.log(Math.max(1e-9,R()))/weight(x)})).sort((x,y)=>x.rank-y.rank).slice(0,7);roles[name]={reg,pat:pat?[pat]:undefined,keep:1,intro:name==='keys'||name==='pad'?1:0};band[name]=ranked.map(x=>x.id);const front=name==='lead',low=name==='bass';mix[name]={lvl:low?.75:front?1:name==='keys'?.76:.52,pan:low?0:(R()-.5)*(.25+.55*w),verb:{t:space>.55?'hall':space>.33?'plate':'room',s:low?.055:C(.20+.34*space+(front?0:.08),.18,.56)},pre:low?.005:.009+.025*space,width:low?0:3+8*w};};
  pick('lead',[55,79],null);pick('keys',[43,68],'corpusKeys');pick('bass',[28,52],'corpusBass');
- if(h>.78||space>.43)pick('pad',[45,69],'corpusPad',false);
- if(a>.40&&density>1.8)pick('pulse',[49,73],'corpusPulse',false);
- if(j.arrangement.support>.60&&contrast>.48)pick('counter',[48,67],'corpusCounter',false);
+ if(true)pick('pad',[45,69],'corpusPad',false);
+ if(true)pick('pulse',[49,73],'corpusPulse',false);
+ if(true)pick('counter',[48,67],'corpusCounter',false);
  const drumP=C((k.periodicity-.25)*1.2+.35*t+.22*a-.28*h,0,.88),drums=R()<drumP;
  return {n:label,d:'Generated from corpus recording profiles',corpusNative:true,corpusGroup:k.group,bpm:[k.tempo,k.tempo],modes:{maj:Math.max(.01,k.majorProbability),min:Math.max(.01,1-k.majorProbability)},sw:0,sw16:0,push:C((1-k.periodicity)*.35),lag:1,color:j.writing.extension>.48?'seventh':j.writing.extension>.30?'pop':'triad',prog:'corpus',melody:h>.78?'lyric':'hook',roles,bands:[band],mix,kits:drums?['studio']:[],grooves:[],drumP:drums?1:0,under:'light',fill:0,stop:0,arc:1,pump:0,fm:0,fx:{hall:1.2+2.8*space,room:.5+.7*space,plate:1+1.5*space},master:{side:C(Math.sqrt(Math.max(.02,k.mix.side)/.15),.65,1.5),loud:C(k.mix.rms,-23,-10)},fpParts:Object.keys(roles).length,profile:Math.round(a*5),corpusArrangement:{family:k.group,recordingIds:k.recording.ids,density,drumProbability:drumP,drums,space,hold:h,roleCandidates:band,method:'joint mixture-feature inference; no legacy genre template'}};
 }

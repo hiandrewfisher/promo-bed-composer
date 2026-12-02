@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';import * as E from './thematic-orchestrator.mjs';
+let count=0,min=1;
+for(const family of [0,1,2,3,4,5,6,7,'dark'])for(const beats of [8,32,96,256,512])for(const seed of [33,42,123]){
+const score=E.prepare({seed,corpusFamily:family}),p=E.fit(score,beats),q=E.review(p);assert(q.valid);assert(q.finalTonic);assert(q.coverage>=.85);assert.equal(p.sections.reduce((a,x)=>a+x.d,0),beats);assert.deepEqual(p,E.fit(score,beats));min=Math.min(min,q.coverage);count++;
+const roles=Object.fromEntries(['lead','bass','keys','pad','counter','pulse','color'].map(name=>[name,{name,id:name,kind:name==='keys'?'piano':'bow',reg:name==='bass'?[28,48]:name==='lead'?[55,83]:[36,82]}]));let ev=[];const report=E.apply(ev,[],{plan:p,roles,primary:'lead'});assert(report.melody>0&&report.bass>0);assert(Object.keys(report.byRole).length>=4);assert(ev.every(n=>n.m>=n.r.reg[0]&&n.m<=n.r.reg[1]&&n.d>0));}
+console.log(count+' duration-native multi-family score tests; minimum lower-harmony coverage '+min);
