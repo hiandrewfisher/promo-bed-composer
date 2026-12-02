@@ -28,6 +28,8 @@ jobs:
       - run: node music-knowledge/abundant-test.mjs
       - run: node music-knowledge/thematic-orchestrator-test.mjs
       - run: node music-knowledge/recorded-source-test.mjs
+      - run: node music-knowledge/recorded-spectral-fx-test.mjs
+      - run: node music-knowledge/learned-arrangement-test.mjs
       - run: node tests/verify-corpus-v9.mjs
       - run: node --check diagnostics.js
       - run: node tests/verify-studio-calibration.cjs
