@@ -1,0 +1,2 @@
+# Recorded instrument palette expansion (v262)
+All 68 published hardware multisample banks are registered in the instrument catalog. The corpus renderer no longer excludes them universally; family-specific palettes choose from electric guitars, basses, electric pianos, synths, acoustic instruments, and recorded drum machines. Orchestral selections retain dedicated casting. This is access to existing recorded libraries, not 68 new downloads. No new reference attachment was available in this turn; no reference-specific transcription or matching is asserted.
