@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import * as F from './recorded-spectral-fx.mjs';
+let count=0,changed=0;for(const f of [65,110,220,440,880])for(const a of [[.65,.12,.09,.05,.03,.02,.015,.01,.005,.01],[.28,.22,.15,.10,.08,.06,.04,.03,.02,.02]]){const target=[.40,.22,.13,.08,.05,.04,.025,.02,.015,.02],p=F.optimize(a,target,f,44100);assert(p.after<=p.before+1e-9);assert(p.filters.every(x=>Math.abs(x.gain)<=5));changed+=+(p.after<p.before);count++}assert(changed>=8);console.log(count+' source-only spectral response fixtures passed; '+changed+' improved');
