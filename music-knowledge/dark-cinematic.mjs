@@ -1,4 +1,4 @@
-import * as Abundant from './abundant-score.mjs?v=1';
+import * as Abundant from './abundant-score.mjs?v=2';
 import * as Neural from './neural-score.mjs?v=3';
 import * as Craft from './craft-v15.mjs?v=3';
 /* Original procedural cinematic composer; reference-derived aggregate observations, no reference waveform or melody. */
