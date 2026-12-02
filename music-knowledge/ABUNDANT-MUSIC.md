@@ -1,0 +1,3 @@
+# Abundant Music integration (v257)
+
+Actual upstream MIT-licensed composer by Per Nyblom, vendored in vendor/abundant-music.min.js (upstream blob 08403743f46915568dd3473fd0718cd5f7af2b55). Worker writes complete multi-section scores: lead, bass, inner voices, percussion, chord timeline. Bridge fits phrases and composed cadence to duration and casts onto corpus instruments. Dark renderer uses same writer. No GM playback or external audio. Existing MusicVAE code retained, not active default. Corpus controls style and rendering; not genre-specific neural training. Downstream safety/quality checks remain. Structural adapter tests with actual engine: 0 passed, 9 failed; not full browser or listening verification.

@@ -1,19 +1,12 @@
-/* Score-only Abundant Music worker. No synthesizer is loaded. */
-function logit() {}
-importScripts('./vendor/abundant-music.js?v=1');
-function generate(seed,opts){
- const info=new GenInfo(),rng=new MersenneTwister(seed>>>0),result={};
- const tempo=Math.max(45,Math.min(180,Number(opts.tempo)||104)),dark=opts.family==='dark'||Number(opts.family)===3,activity=Math.max(0,Math.min(1,(opts.activity??50)/100));
- info.tempoRange=[Math.max(45,Math.round(tempo-5)),Math.min(180,Math.round(tempo+5))];
- info.timeSignature2Likelihood=0;info.timeSignature3Likelihood=0;info.timeSignature4Likelihood=1;
- info.minorScaleLikelihood=dark?3:1;info.majorScaleLikelihood=dark?.4:1.5;
- info.songIntroProbability=.12;info.songEndProbability=.8;info.noMelodyPartSongStructureLikelihoodMultiplier=dark?1:.25;
- info.strictBuildSongStructureLikelihoodMultiplier=dark?2:.6;info.buildSongStructureLikelihoodMultiplier=dark?2:1;
- info.verseChorusSongStructureLikelihoodMultiplier=dark?.4:1.5;info.verseChorusBridgeSongStructureLikelihoodMultiplier=dark?.4:1.4;
- info.percussionFillProbabilities=[dark?.05:.1+.15*activity];info.useNaturalTempoChanges=false;info.endSongTempoChangeProbability=0;
- const module=createTestModule(rng.genrand_int31(),info,result),render=new RenderData(),state=new RenderState(module,render),structure=module.structures[0],sections=[0];
- structure.references=structure.references.slice(0,Math.min(40,Math.max(8,Math.ceil((opts.beats||64)/6)+4)));
- structure.renderBatch(state,()=>sections.push(state.sectionTime));render.sort();
- return {seed,length:state.sectionTime,sections,structure:result.songStructureInfo,render:JSON.parse(render.toNetJSON())};
+/* Per Nyblom MIT-licensed composer; score-only adapter. */
+function logit(){};
+importScripts('../vendor/abundant-music.min.js');
+function writeAbundant(seed,opts={}){
+ const g=new GenInfo(),rnd=new MersenneTwister(seed>>>0),a=Math.max(0,Math.min(1,(opts.activity??50)/100)),f=String(opts.family??'auto'),dark=f==='dark'||f==='3',electronic=['1','2','5','6'].includes(f),bpm=Math.max(45,Math.min(180,opts.bpm??(dark?70:100)));
+ g.randomize(rnd);g.tempoRange=[bpm,bpm];g.timeSignature2Likelihood=0;g.timeSignature3Likelihood=0;g.timeSignature4Likelihood=1;g.majorScaleLikelihood=dark?.12:Math.max(.1,opts.major??.55);g.minorScaleLikelihood=dark?1:Math.max(.1,1-(opts.major??.55));g.electronicLikelihood=electronic?2:.2;g.electricLikelihood=dark?.2:1;g.acousticLikelihood=electronic?.35:2;g.songIntroProbability=.1;g.songEndProbability=1;g.modulateLikelihoodMultiplier=dark?.08:.18;g.melodyShapeAmpRanges=[[dark?3:5,dark?6:10]];g.melodyMotifRythmCountIncreaseOffsetRange=[.1+.25*a,.35+.65*a];g.bassMotifRythmCountIncreaseOffsetRange=[.1,.3+.5*a];g.percussionFillProbabilities=[dark?.08:.12+.25*a];
+ const info={},mod=createTestModule(rnd.genrand_int31(),g,info),data=new RenderData(),state=new RenderState(mod,data),sections=[],chords=[];let prev=0;
+ mod.structures[0].renderBatch(state,()=>{const h=state.constantHarmony;let B=prev;if(h)for(let i=0;i<h.getCount();i++){const e=h.get(i),d=e.getBeatLength();if(d>0){chords.push({B,d,pcs:e.getChordPitchClasses(),root:e.getAbsoluteNoteFromChordRootIndex(0),bass:e.getAbsoluteNoteFromChordBassIndex(0)});B+=d}}if(state.sectionTime>prev)sections.push({B:prev,d:state.sectionTime-prev});prev=state.sectionTime});
+ data.sort();const pending=new Map(),notes=[];for(const e of data.events){if(e.type!=='noteOn'&&e.type!=='noteOff')continue;const channel=e.renderChannel?.id||'',role=channel.startsWith('melody')?'lead':channel.startsWith('bass')?'bass':channel.startsWith('inner1')?'inner1':channel.startsWith('inner2')?'inner2':channel.startsWith('percussion')?'drums':null;if(!role)continue;const k=channel+'|'+e.note;if(e.type==='noteOn'){const q=pending.get(k)||[];q.push(e);pending.set(k,q)}else{const q=pending.get(k),n=q?.shift();if(n&&e.time-n.time>.025)notes.push({role,channel,m:n.note,B:n.time,d:e.time-n.time,v:Math.max(.04,Math.min(1,n.onVelocity??.65))})}}
+ const s=info.songStructureInfo||{};if(!notes.some(n=>n.role==='lead')||!notes.some(n=>n.role==='bass')||!chords.length)throw Error('Abundant Music returned incomplete score');return{source:'Abundant Music / Per Nyblom',seed,beats:state.sectionTime,key:(s.scaleBaseNotes?.[0]??60)%12,scaleType:s.scaleTypes?.[0],bpm:s.baseTempo||bpm,sections:sections.map((x,i)=>({...x,type:s.songPartTypes?.[i]??null})),chords,notes:notes.sort((a,b)=>a.B-b.B||a.m-b.m)}
 }
-self.onmessage=e=>{const {id,opts,seeds}=e.data;try{const scores=[],errors=[];for(const seed of seeds){postMessage({id,stage:'Writing complete score '+(scores.length+errors.length+1)+'/'+seeds.length});try{scores.push(generate(seed,opts))}catch(err){errors.push({seed,error:String(err?.message||err)})}}if(!scores.length)throw Error(errors.map(x=>x.error).join('; '));postMessage({id,scores,errors})}catch(err){postMessage({id,error:String(err?.message||err)})}};
+self.onmessage=e=>{const {id,seed,opts}=e.data;try{self.postMessage({id,score:writeAbundant(seed,opts)})}catch(err){self.postMessage({id,error:String(err?.message||err)})}};
