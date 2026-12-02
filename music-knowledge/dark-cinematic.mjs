@@ -1,5 +1,5 @@
-import * as Neural from './neural-score.mjs?v=2';
-import * as Craft from './craft-v15.mjs?v=2';
+import * as Neural from './neural-score.mjs?v=3';
+import * as Craft from './craft-v15.mjs?v=3';
 /* Original procedural cinematic composer; reference-derived aggregate observations, no reference waveform or melody. */
 const factory=function factory(){
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), TAU=2*Math.PI, hz=m=>440*2**((m-69)/12);
