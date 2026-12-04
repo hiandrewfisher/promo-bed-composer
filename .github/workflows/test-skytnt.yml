@@ -27,5 +27,5 @@ jobs:
           (cd "$RUNNER_TEMP/models"; sha256sum -c SHA256SUMS)
       - name: Execute actual pretrained inference
         run: |
-          npm install --no-save --package-lock=false onnxruntime-node@1.22.0
+          npm install --ignore-scripts --no-save --package-lock=false onnxruntime-node@1.22.0
           node tests/skytnt-live.mjs "$RUNNER_TEMP/models"
