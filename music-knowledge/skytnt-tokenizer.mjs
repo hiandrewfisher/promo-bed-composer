@@ -1,0 +1,17 @@
+/* SkyTNT MIDI model v2 vocabulary and event conversion.
+ * Based on MIDITokenizerV2, SkyTNT/midi-model (Apache-2.0).
+ * Source: https://github.com/SkyTNT/midi-model/blob/main/midi_tokenizer.py
+ */
+export const events={note:['time1','time2','track','channel','pitch','velocity','duration'],patch_change:['time1','time2','track','channel','patch'],control_change:['time1','time2','track','channel','controller','value'],set_tempo:['time1','time2','track','bpm'],time_signature:['time1','time2','track','nn','dd'],key_signature:['time1','time2','track','sf','mi']};
+const sizes={time1:128,time2:16,duration:2048,track:128,channel:16,pitch:128,velocity:128,patch:128,controller:128,value:128,bpm:384,nn:16,dd:4,sf:15,mi:2};
+export const ids=Object.fromEntries(Object.keys(events).map((x,i)=>[x,i+3])),names=Object.fromEntries(Object.entries(ids).map(([k,v])=>[v,k]));
+let p=3+Object.keys(events).length;
+export const params=Object.fromEntries(Object.entries(sizes).map(([k,n])=>{const v={start:p,size:n};p+=n;return[k,v]}));
+export const vocab=p, width=8;
+export function encode(name,values){const keys=events[name];if(!keys||keys.length!==values.length)throw Error('Invalid MIDI event');const out=[ids[name]];for(let i=0;i<keys.length;i++){const z=params[keys[i]],v=values[i];if(!Number.isInteger(v)||v<0||v>=z.size)throw Error('Invalid '+keys[i]);out.push(z.start+v)}while(out.length<width)out.push(0);return out}
+export function decode(row){const name=names[row[0]],keys=events[name];if(!keys)return null;const values=keys.map((k,i)=>row[i+1]-params[k].start);if(values.some((v,i)=>!Number.isInteger(v)||v<0||v>=params[keys[i]].size))return null;return{name,values}}
+export function rng(seed){let x=seed>>>0;return()=>{x=(x+0x6d2b79f5)|0;let t=Math.imul(x^x>>>15,1|x);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+export function sample(logits,allowed,R,temperature=.85,topK=24,topP=.94){const a=allowed.filter(i=>Number.isFinite(logits[i])).sort((a,b)=>logits[b]-logits[a]).slice(0,topK);if(!a.length)throw Error('No valid model token');const w=a.map(i=>Math.exp((logits[i]-logits[a[0]])/temperature)),s=w.reduce((x,y)=>x+y,0);let cut=0,keep=0;while(keep<w.length&&cut<topP*s)cut+=w[keep++];let z=R()*cut;for(let i=0;i<keep;i++)if((z-=w[i])<=0)return a[i];return a[keep-1]}
+const C=(x,l,h)=>Math.max(l,Math.min(h,x));
+export function prompt({bpm=104,key=0,major=true,programs=[0,33,48],drums=true}){const majorKey=(key+(major?0:3))%12;let sf=majorKey*7%12;if(sf>6)sf-=12;const rows=[[1,0,0,0,0,0,0,0],encode('time_signature',[0,0,0,3,1]),encode('key_signature',[0,0,0,sf+7,major?0:1]),encode('set_tempo',[0,0,0,C(Math.round(bpm),45,195)])];const channels=programs.map((program,ch)=>({ch,program,track:ch+1}));if(drums)channels.push({ch:9,program:0,track:channels.length+1});for(const x of channels)rows.push(encode('patch_change',[0,0,x.track,x.ch,x.program]));return{rows,channels}}
+export function scoreEvents(rows,channels,limit){let t=0;const notes=[],role=Object.fromEntries(channels.map((x,i)=>[x.ch,x.ch===9?'drums':i===0?'lead':i===1?'bass':i===2?'keys':i===3?'inner3':'counter']));for(const row of rows){const e=decode(row);if(!e)continue;const a=e.values;t+=a[0];if(e.name!=='note')continue;const B=t+a[1]/16,d=Math.min(a[6]/16,limit-B),m=a[4];if(!(d>0)||B>=limit||a[5]===0||!role[a[3]])continue;notes.push({role:role[a[3]],B,d,m,v:a[5]/127,channel:a[3],model:true})}return notes.sort((a,b)=>a.B-b.B||a.m-b.m)}
