@@ -9,7 +9,7 @@
 <button id="install">Download and cache models</button><button id="cancel" disabled>Cancel download</button><button id="clear">Clear cached models</button>
 <p>Alternatively, download the original ONNX files and select them here:</p><input type="file" id="import" accept=".onnx" multiple>
 <p id="log" role="status" aria-live="polite">Checking local model cache…</p>
-<p>Model storage setup only. The composition inference engine must use this cache separately.</p>
+<p>The active composer uses these cached models for original multitrack score generation. Instrument recordings and rendering remain separate. Generation requires substantial memory and may be slow on CPU.</p>
 <script type="module">
 import * as M from './music-knowledge/skytnt-model-cache.mjs?v=1';
 const $=id=>document.getElementById(id),say=s=>$('log').textContent=s;let abort=null;
