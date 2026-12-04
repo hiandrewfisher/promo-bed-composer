@@ -1,0 +1,48 @@
+name: Publish SkyTNT composition model
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/publish-skytnt-model.yml'
+      - 'music-knowledge/models/skytnt-manifest.json'
+permissions:
+  contents: write
+concurrency:
+  group: publish-skytnt-model
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify original model weights
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest=music-knowledge/models/skytnt-manifest.json
+          mkdir -p "$RUNNER_TEMP/skytnt"
+          source=$(jq -r '.source' "$manifest")
+          jq -c '.files[]' "$manifest" | while IFS= read -r file; do
+            name=$(jq -r '.name' <<<"$file")
+            path=$(jq -r '.path' <<<"$file")
+            sha=$(jq -r '.sha256' <<<"$file")
+            curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --output "$RUNNER_TEMP/skytnt/$name" "$source/resolve/main/$path"
+            echo "$sha  $RUNNER_TEMP/skytnt/$name" | sha256sum --check
+          done
+          cp "$manifest" "$RUNNER_TEMP/skytnt/skytnt-manifest.json"
+          cp music-knowledge/models/SkyTNT-LICENSE.txt "$RUNNER_TEMP/skytnt/LICENSE.txt"
+          (cd "$RUNNER_TEMP/skytnt"; sha256sum model_base.onnx model_token.onnx > SHA256SUMS)
+      - name: Publish verified assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=$(jq -r '.release' music-knowledge/models/skytnt-manifest.json)
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "SkyTNT tv2o-medium composition model" --notes "Unmodified Apache-2.0 pretrained ONNX weights from https://huggingface.co/skytnt/midi-model-tv2o-medium. SHA-256 verified. For symbolic score generation, not instrument audio." --latest=false
+          fi
+          gh release upload "$tag" "$RUNNER_TEMP/skytnt/"* --clobber
+          gh release view "$tag" --json url,assets
