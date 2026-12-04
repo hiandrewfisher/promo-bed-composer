@@ -1,0 +1,18 @@
+{
+  "model": "skytnt/midi-model-tv2o-medium",
+  "precision": "INT4 blockwise weight-only",
+  "license": "Apache-2.0",
+  "release": "skytnt-tv2o-medium-int4-v1",
+  "files": [
+    {
+      "name": "model_base.onnx",
+      "size": 142034217,
+      "sha256": "f865644f07bc2f68bb740f33eecb1d2685fd53f7a01d57bf44b9a5707a9bcff9"
+    },
+    {
+      "name": "model_token.onnx",
+      "size": 30520235,
+      "sha256": "c61dff5670d1d88bee4220cc4fb9744587e3623786e30ca29a18d993f185eaf8"
+    }
+  ]
+}
