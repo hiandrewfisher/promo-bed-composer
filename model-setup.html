@@ -6,18 +6,19 @@
 <p>SkyTNT tv2o-medium · pretrained symbolic composition · 172.55 MB (81.6% smaller than the original). These weights contain no instrument audio. Install once in this browser. GitHub downloads use verified 16 MiB chunks with progress and resume after interruption. Cached files may be cleared by your browser.</p>
 <p><a href="./">Return to Promo Bed Composer</a> · <a href="https://github.com/hiandrewfisher/promo-bed-composer/releases/tag/skytnt-tv2o-medium-int4-v1">GitHub model release</a></p>
 <ul id="files"></ul>
-<button id="install">Download and cache models</button><button id="cancel" disabled>Cancel download</button><button id="clear">Clear cached models</button>
+<button id="install">Download and cache models</button><button id="cancel" disabled>Cancel download</button><button id="clear">Clear compact models</button><button id="legacy" hidden>Remove old full-size model cache</button>
 <p>Alternatively, download the compact INT4 ONNX files from the release above and select them here:</p><input type="file" id="import" accept=".onnx" multiple>
 <p id="log" role="status" aria-live="polite">Checking local model cache…</p>
 <p>The active composer uses these cached models for original multitrack score generation. Instrument recordings and rendering remain separate. The compact model uses the same pretrained transformer with quantized weights. No full-size model is downloaded. CPU generation can still take time.</p>
 <script type="module">
-import * as M from './music-knowledge/skytnt-compact-cache.mjs?v=1';
+import * as M from './music-knowledge/skytnt-compact-cache.mjs?v=2';
 const $=id=>document.getElementById(id),say=s=>$('log').textContent=s;let abort=null;
-async function refresh(){const files=await M.status();$('files').replaceChildren();for(const f of files){const li=document.createElement('li');li.append(f.name+' ('+(f.size/1e6).toFixed(2)+' MB) — '+(f.installed?'Installed':'Not installed')+' · ');for(const [label,url] of [['GitHub download',f.github]]){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';li.append(a,' ')}$('files').append(li)}return files.every(f=>f.installed)}
-function busy(v){$('install').disabled=v;$('import').disabled=v;$('clear').disabled=v;$('cancel').disabled=!v||!abort}
+async function refresh(){const files=await M.status();$('files').replaceChildren();for(const f of files){const li=document.createElement('li');li.append(f.name+' ('+(f.size/1e6).toFixed(2)+' MB) — '+(f.installed?'Installed':'Not installed')+' · ');for(const [label,url] of [['GitHub download',f.github]]){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';li.append(a,' ')}$('files').append(li)}$('legacy').hidden=!await M.legacyStatus();return files.every(f=>f.installed)}
+function busy(v){$('install').disabled=v;$('import').disabled=v;$('clear').disabled=v;$('legacy').disabled=v;$('cancel').disabled=!v||!abort}
 $('install').onclick=async()=>{abort=new AbortController();busy(true);try{await M.install(say,{signal:abort.signal});say('Both models verified and cached.')}catch(e){say(e.name==='AbortError'?'Download cancelled.':e.message)}finally{abort=null;busy(false);await refresh().catch(e=>say(e.message))}};
 $('cancel').onclick=()=>abort?.abort();
 $('import').onchange=async e=>{busy(true);try{for(const f of e.target.files)await M.importFile(f,say);say(await refresh()?'Both models verified and cached.':'Selected models installed; other model still required.')}catch(e){say(e.message)}finally{busy(false);e.target.value='';await refresh().catch(e=>say(e.message))}};
 $('clear').onclick=async()=>{if(!confirm('Remove both model files from local browser storage?'))return;try{await M.clearModels();await refresh();say('Cached models removed.')}catch(e){say(e.message)}};
+$('legacy').onclick=async()=>{if(!confirm('Remove the old full-size SkyTNT model cache? The compact model will not be removed.'))return;try{await M.clearLegacy();await refresh();say('Old full-size model cache removed.')}catch(e){say(e.message)}};
 refresh().then(ok=>say(ok?'Both models already installed.':'Models not fully installed.')).catch(e=>say(e.message));
 </script></html>
