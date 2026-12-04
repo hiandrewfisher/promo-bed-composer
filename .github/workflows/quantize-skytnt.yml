@@ -1,0 +1,78 @@
+name: Build compact SkyTNT INT4 model
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/quantize-skytnt.yml'
+permissions:
+  contents: write
+concurrency:
+  group: skytnt-int4
+  cancel-in-progress: false
+jobs:
+  quantize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve verified original weights
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/original" "$RUNNER_TEMP/int4"
+          gh release download skytnt-tv2o-medium-v1 --pattern '*.onnx' --pattern SHA256SUMS --dir "$RUNNER_TEMP/original"
+          (cd "$RUNNER_TEMP/original"; sha256sum -c SHA256SUMS)
+      - name: Quantize transformer weights
+        run: |
+          set -euo pipefail
+          pip install 'onnxruntime==1.22.0' 'onnx>=1.17,<1.19' 'numpy<2'
+          python - <<'PY'
+          import os,pathlib,onnx
+          from onnxruntime.quantization import matmul_4bits_quantizer as q, quant_utils as u
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          for name in ["model_base.onnx","model_token.onnx"]:
+              src=root/"original"/name
+              dst=root/"int4"/name
+              cfg=q.DefaultWeightOnlyQuantConfig(block_size=32,is_symmetric=True,accuracy_level=4,quant_format=u.QuantFormat.QOperator,op_types_to_quantize=("MatMul","Gather"),quant_axes=(("MatMul",0),("Gather",1)))
+              quant=q.MatMul4BitsQuantizer(onnx.load(str(src)),algo_config=cfg)
+              quant.process()
+              quant.model.save_model_to_file(str(dst),False)
+              print(name,src.stat().st_size,dst.stat().st_size,flush=True)
+              assert dst.stat().st_size < src.stat().st_size * .5
+              onnx.checker.check_model(str(dst))
+          PY
+      - name: Test actual compact-model inference
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false onnxruntime-node@1.22.0
+          node tests/skytnt-live.mjs "$RUNNER_TEMP/int4"
+      - name: Package and publish only after successful inference
+        run: |
+          set -euo pipefail
+          cp music-knowledge/models/SkyTNT-LICENSE.txt "$RUNNER_TEMP/int4/LICENSE.txt"
+          python - <<'PY'
+          import os,pathlib,json,hashlib
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"int4"
+          files=[]
+          for p in sorted(root.glob("*.onnx")):
+              h=hashlib.sha256()
+              with p.open("rb") as f:
+                  for b in iter(lambda:f.read(1024*1024),b""): h.update(b)
+              files.append({"name":p.name,"size":p.stat().st_size,"sha256":h.hexdigest()})
+          m={"model":"skytnt/midi-model-tv2o-medium","precision":"INT4 blockwise weight-only","license":"Apache-2.0","files":files}
+          (root/"manifest.json").write_text(json.dumps(m,indent=2))
+          print("TOTAL_BYTES",sum(x["size"] for x in files))
+          PY
+          tag=skytnt-tv2o-medium-int4-v1
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "SkyTNT compact INT4 composition model" --notes "Derived from Apache-2.0 SkyTNT tv2o-medium. ONNX Runtime blockwise INT4 weights. Actual CPU inference smoke test passed. Browser support and musical quality require separate validation." --latest=false
+          fi
+          gh release upload "$tag" "$RUNNER_TEMP/int4/"* --clobber
+          gh release view "$tag" --json url,assets
