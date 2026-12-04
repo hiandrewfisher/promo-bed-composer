@@ -36,13 +36,19 @@ jobs:
           pip install 'onnxruntime==1.22.0' 'onnx>=1.17,<1.19' 'numpy<2'
           python - <<'PY'
           import os,pathlib,onnx
-          from onnxruntime.quantization import matmul_4bits_quantizer as q, quant_utils as u
+          from onnxruntime.quantization import quant_utils as u
+          import importlib
+          try:
+              q=importlib.import_module("onnxruntime.quantization.matmul_nbits_quantizer")
+          except ModuleNotFoundError:
+              q=importlib.import_module("onnxruntime.quantization.matmul_4bits_quantizer")
+          Quantizer=getattr(q,"MatMulNBitsQuantizer",None) or q.MatMul4BitsQuantizer
           root=pathlib.Path(os.environ["RUNNER_TEMP"])
           for name in ["model_base.onnx","model_token.onnx"]:
               src=root/"original"/name
               dst=root/"int4"/name
-              cfg=q.DefaultWeightOnlyQuantConfig(block_size=32,is_symmetric=True,accuracy_level=4,quant_format=u.QuantFormat.QOperator,op_types_to_quantize=("MatMul","Gather"),quant_axes=(("MatMul",0),("Gather",1)))
-              quant=q.MatMul4BitsQuantizer(onnx.load(str(src)),algo_config=cfg)
+              cfg=q.DefaultWeightOnlyQuantConfig(block_size=32,is_symmetric=True,accuracy_level=4,quant_format=u.QuantFormat.QOperator,op_types_to_quantize=("MatMul",),quant_axes=(("MatMul",0),))
+              quant=Quantizer(onnx.load(str(src)),algo_config=cfg)
               quant.process()
               quant.model.save_model_to_file(str(dst),False)
               print(name,src.stat().st_size,dst.stat().st_size,flush=True)
