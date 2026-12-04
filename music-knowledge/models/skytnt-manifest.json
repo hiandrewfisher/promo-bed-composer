@@ -1,0 +1,18 @@
+{
+  "model": "skytnt/midi-model-tv2o-medium",
+  "license": "Apache-2.0",
+  "release": "skytnt-tv2o-medium-v1",
+  "source": "https://huggingface.co/skytnt/midi-model-tv2o-medium",
+  "files": [
+    {
+      "name": "model_base.onnx",
+      "path": "onnx/model_base.onnx",
+      "sha256": "1af68e16a0509936caeb70d322ab30619d784c7af72df019f3a59276c67c1bc4"
+    },
+    {
+      "name": "model_token.onnx",
+      "path": "onnx/model_token.onnx",
+      "sha256": "cce9376abe8f5c8d51d1b110580cc8501d38679af55ebd5a332e757e62ab9911"
+    }
+  ]
+}
