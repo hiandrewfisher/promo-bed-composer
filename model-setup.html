@@ -3,17 +3,17 @@
 <title>Composition model setup</title>
 <style>body{font:16px system-ui,sans-serif;margin:48px auto;max-width:680px;padding:0 20px;color:#181818;background:white}h1{font-size:28px}button,input{font:inherit}button{padding:9px 15px;margin:8px 5px 8px 0;border:1px solid #999;background:#f7f7f7;border-radius:6px;cursor:pointer}button:disabled{opacity:.5;cursor:default}li{margin:12px 0}#log{min-height:3em;background:#f4f4f4;padding:12px;border-radius:6px;white-space:pre-wrap}a{color:#1458a0}</style>
 <h1>Composition model setup</h1>
-<p>SkyTNT tv2o-medium · pretrained symbolic composition · approximately 939 MB. These weights contain no instrument audio. Install once in this browser. GitHub downloads use verified 32 MiB chunks with progress and resume after interruption. Cached files may be cleared by your browser.</p>
-<p><a href="./">Return to Promo Bed Composer</a> · <a href="https://github.com/hiandrewfisher/promo-bed-composer/releases/tag/skytnt-tv2o-medium-v1">GitHub model release</a></p>
+<p>SkyTNT tv2o-medium · pretrained symbolic composition · 172.55 MB (81.6% smaller than the original). These weights contain no instrument audio. Install once in this browser. GitHub downloads use verified 16 MiB chunks with progress and resume after interruption. Cached files may be cleared by your browser.</p>
+<p><a href="./">Return to Promo Bed Composer</a> · <a href="https://github.com/hiandrewfisher/promo-bed-composer/releases/tag/skytnt-tv2o-medium-int4-v1">GitHub model release</a></p>
 <ul id="files"></ul>
 <button id="install">Download and cache models</button><button id="cancel" disabled>Cancel download</button><button id="clear">Clear cached models</button>
-<p>Alternatively, download the original ONNX files and select them here:</p><input type="file" id="import" accept=".onnx" multiple>
+<p>Alternatively, download the compact INT4 ONNX files from the release above and select them here:</p><input type="file" id="import" accept=".onnx" multiple>
 <p id="log" role="status" aria-live="polite">Checking local model cache…</p>
-<p>The active composer uses these cached models for original multitrack score generation. Instrument recordings and rendering remain separate. Generation requires substantial memory and may be slow on CPU.</p>
+<p>The active composer uses these cached models for original multitrack score generation. Instrument recordings and rendering remain separate. The compact model uses the same pretrained transformer with quantized weights. No full-size model is downloaded. CPU generation can still take time.</p>
 <script type="module">
-import * as M from './music-knowledge/skytnt-model-cache.mjs?v=2';
+import * as M from './music-knowledge/skytnt-compact-cache.mjs?v=1';
 const $=id=>document.getElementById(id),say=s=>$('log').textContent=s;let abort=null;
-async function refresh(){const files=await M.status();$('files').replaceChildren();for(const f of files){const li=document.createElement('li');li.append(f.name+' — '+(f.installed?'Installed':'Not installed')+' · ');for(const [label,url] of [['GitHub download',f.github],['Original source',f.upstream]]){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';li.append(a,' ')}$('files').append(li)}return files.every(f=>f.installed)}
+async function refresh(){const files=await M.status();$('files').replaceChildren();for(const f of files){const li=document.createElement('li');li.append(f.name+' ('+(f.size/1e6).toFixed(2)+' MB) — '+(f.installed?'Installed':'Not installed')+' · ');for(const [label,url] of [['GitHub download',f.github]]){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';li.append(a,' ')}$('files').append(li)}return files.every(f=>f.installed)}
 function busy(v){$('install').disabled=v;$('import').disabled=v;$('clear').disabled=v;$('cancel').disabled=!v||!abort}
 $('install').onclick=async()=>{abort=new AbortController();busy(true);try{await M.install(say,{signal:abort.signal});say('Both models verified and cached.')}catch(e){say(e.name==='AbortError'?'Download cancelled.':e.message)}finally{abort=null;busy(false);await refresh().catch(e=>say(e.message))}};
 $('cancel').onclick=()=>abort?.abort();
