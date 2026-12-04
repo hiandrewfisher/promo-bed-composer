@@ -21,3 +21,7 @@ async function perform(onStep,signal){const m=await manifest(),c=await caches.op
 export function install(onStep,{signal}={}){if(active)return active;const task=perform(onStep,signal);active=task;task.finally(()=>{if(active===task)active=null}).catch(()=>{});return task}
 export async function readModel(name){const m=await manifest(),f=m.files.find(x=>x.name===name);if(!f)throw Error('Unknown model: '+name);const c=await caches.open(cacheName),r=await c.match(cacheKey(f));if(!r)throw Error('Model not installed: '+name);return new Uint8Array(await r.arrayBuffer())}
 export async function clearModels(){if(active)throw Error('Cancel installation before clearing cache');await caches.delete(cacheName);await caches.delete(chunkCacheName);return status()}
+
+/* Old FP32 files are not read by this engine. Remove only the two app-owned legacy caches on explicit request. */
+export async function legacyStatus(){const names=await caches.keys();return names.includes('pbc-skytnt-tv2o-medium-v1')||names.includes('pbc-skytnt-tv2o-medium-v1-chunks')}
+export async function clearLegacy(){await caches.delete('pbc-skytnt-tv2o-medium-v1');await caches.delete('pbc-skytnt-tv2o-medium-v1-chunks');return legacyStatus()}
