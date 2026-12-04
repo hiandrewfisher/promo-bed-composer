@@ -1,14 +1,14 @@
 /* One resident model pair, one worker. Prefer hardware GPU; retain the same weights on CPU if unsupported. */
 import {readModel} from './skytnt-compact-cache.mjs?v=2';
-import {generate} from './skytnt-inference.mjs?v=3';
+import {generate} from './skytnt-inference.mjs?v=4';
 const root='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
-let loaded=null,busy=false,ort;
+let loaded=null,busy=false,ort,preferCPU=false;
 const announce=stage=>self.postMessage({stage});
 async function dispose(){if(!loaded)return;await Promise.allSettled([loaded.base.release(),loaded.token.release()]);loaded=null}
 async function init(cpuOnly=false){if(loaded)return loaded;
  ort??=await import(root+'ort.webgpu.min.mjs');
- ort.env.wasm.wasmPaths=root;ort.env.wasm.numThreads=self.crossOriginIsolated?Math.min(8,Math.max(1,(navigator.hardwareConcurrency||2)-1)):1;ort.env.wasm.proxy=false;
- const gpu=!cpuOnly&&!!navigator.gpu;
+ ort.env.wasm.wasmPaths=root;ort.env.wasm.numThreads=self.crossOriginIsolated?Math.min(8,Math.max(1,(navigator.hardwareConcurrency||2)-1)):1;ort.env.wasm.proxy=false;ort.env.logLevel='error';
+ const gpu=!cpuOnly&&!preferCPU&&!!navigator.gpu;
  for(const backend of gpu?['webgpu','wasm']:['wasm']){
   let base,token;try{
    announce('Loading cached SkyTNT INT4 · '+backend.toUpperCase());
@@ -20,7 +20,7 @@ async function init(cpuOnly=false){if(loaded)return loaded;
  }
 }
 self.onmessage=async e=>{const {id,opts}=e.data;if(busy){self.postMessage({id,error:'Composer worker busy'});return}busy=true;try{
- let model=await init(),score;const progress=p=>self.postMessage({id,progress:p});
- try{score=await generate(model.ort,model.base,model.token,opts,progress)}catch(err){if(model.backend!=='webgpu')throw err;announce('WebGPU execution unsupported; retrying same trained score on WASM');await dispose();model=await init(true);score=await generate(model.ort,model.base,model.token,opts,progress)}
+ let model=await init(!!opts.cpuOnly),score,advanced=false;const progress=p=>{advanced||=p.events>0;self.postMessage({id,progress:p})};
+ try{score=await generate(model.ort,model.base,model.token,opts,progress)}catch(err){if(model.backend!=='webgpu'||advanced)throw err;preferCPU=true;announce('WebGPU failed before first note; switching once to WASM');await dispose();model=await init(true);score=await generate(model.ort,model.base,model.token,opts,progress)}
  self.postMessage({id,score:{...score,backend:model.backend}})
  }catch(err){self.postMessage({id,error:String(err?.message||err)})}finally{busy=false}};
