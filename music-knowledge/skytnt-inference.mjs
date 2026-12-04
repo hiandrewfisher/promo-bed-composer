@@ -1,0 +1,32 @@
+/* SkyTNT tv2o-medium autoregressive inference. Compatible with ORT Web and Node.
+ * Uses the exported base and token decoder graphs with their actual KV caches.
+ * Upstream model: https://github.com/SkyTNT/midi-model (Apache-2.0).
+ */
+import {events,ids,names,params,width,vocab,decode,prompt,rng,sample,scoreEvents} from './skytnt-tokenizer.mjs';
+const C=(v,a,b)=>Math.max(a,Math.min(b,v));
+const integers=(start,n)=>Array.from({length:n},(_,i)=>start+i);
+const range=(key,min=0,max=params[key].size-1)=>integers(params[key].start+min,max-min+1);
+const tensorI=(ort,values,shape)=>new ort.Tensor('int64',BigInt64Array.from(values,x=>BigInt(x)),shape);
+const tensorF=(ort,values,shape)=>new ort.Tensor('float32',values,shape);
+const release=t=>{try{t?.dispose?.()}catch{}};
+function emptyCache(ort,session,heads,dim){const cache={};for(const n of session.inputNames.filter(n=>n.startsWith('past_key_values.')))cache[n]=tensorF(ort,new Float32Array(0),[1,heads,0,dim]);return cache}
+function takeCache(session,out,prev){const next={};for(const n of session.inputNames.filter(n=>n.startsWith('past_key_values.'))){const t=out[n.replace('past_key_values','present')];if(!t)throw Error('Missing decoder cache: '+n);next[n]=t}for(const t of Object.values(prev))if(!Object.values(next).includes(t))release(t);return next}
+function disposeCache(c){for(const t of Object.values(c||{}))release(t)}
+function assertModel(base,token){for(const [s,required] of [[base,['x']],[token,['x','hidden']]])for(const n of required)if(!s.inputNames.includes(n))throw Error('Model input missing: '+n);if(!base.outputNames.includes('hidden')||!token.outputNames.includes('y'))throw Error('Wrong SkyTNT ONNX export');if(base.inputNames.filter(x=>x.startsWith('past_key_values.')).length!==24||token.inputNames.filter(x=>x.startsWith('past_key_values.')).length!==6)throw Error('Unexpected model size; expected tv2o-medium')}
+export async function generate(ort,base,token,opts={},progress=()=>{}){
+ assertModel(base,token);const limit=C(Math.ceil(opts.beats||32),4,160),R=rng(opts.seed),setup=prompt(opts),rows=setup.rows.slice(),channels=setup.channels.map(x=>x.ch),maxEvents=C(Math.ceil(opts.maxEvents??limit*14),16,1800);let baseCache=emptyCache(ort,base,16,64),input=rows.slice(),beat=0,sub=0,count=0,stopped='event budget',lastProgress=-1;
+ try{while(count<maxEvents){
+ const x=tensorI(ort,input.flat(),[1,input.length,width]);let bo;try{bo=await base.run({x,...baseCache})}finally{release(x)}
+ baseCache=takeCache(base,bo,baseCache);const hidden=bo.hidden;if(hidden.dims.at(-1)!==1024)throw Error('Unexpected hidden dimension');const hd=await (hidden.getData?.()??hidden.data),state=new Float32Array(hd.slice(hd.length-1024));release(hidden);
+ let tc=emptyCache(ort,token,4,256),row=[],event=null,values=[];
+ try{for(let i=0;i<width;i++){
+ const h=tensorF(ort,i===0?state:new Float32Array(0),[1,i===0?1:0,1024]),xx=tensorI(ort,i===0?[]:[row.at(-1)],[1,i===0?0:1]);let to;try{to=await token.run({hidden:h,x:xx,...tc})}finally{release(h);release(xx)}
+ tc=takeCache(token,to,tc);const yy=to.y;if(yy.dims.at(-1)!==vocab)throw Error('Model/tokenizer vocabulary mismatch '+yy.dims.at(-1)+' vs '+vocab);const data=await (yy.getData?.()??yy.data),logits=data.slice(data.length-vocab);release(yy);
+ let allowed;if(i===0)allowed=beat>=limit*.85?[ids.note,2]:[ids.note];else{
+ const k=events[event][i-1];if(k==='time1')allowed=range(k,0,Math.min(4,Math.max(0,limit-beat)));else if(k==='time2')allowed=range(k,values[0]===0?sub:0,15);else if(k==='track')allowed=range(k,1,Math.min(8,channels.length));else if(k==='channel')allowed=channels.map(c=>params.channel.start+c);else if(k==='pitch'){const c=values[3],j=channels.indexOf(c),bounds=c===9?[35,59]:j===0?[48,91]:j===1?[24,64]:[36,88];allowed=range(k,...bounds)}else if(k==='velocity')allowed=range(k,20,120);else if(k==='duration')allowed=range(k,1,Math.min(128,params.duration.size-1));else allowed=range(k)}
+ const id=sample(logits,allowed,R,opts.temperature??.88,24,.94);row.push(id);if(i===0){if(id===2){stopped='model EOS';break}event=names[id]}else values.push(id-params[events[event][i-1]].start);
+ }}finally{disposeCache(tc)}
+ if(row[0]===2)break;const e=decode(row);if(!e||e.name!=='note')throw Error('Invalid decoded note event');beat+=e.values[0];sub=e.values[1];if(beat+sub/16>=limit){stopped='requested length';break}rows.push(row);input=[row];count++;const p=Math.floor(beat/limit*100);if(p!==lastProgress&&count%8===0){lastProgress=p;progress({events:count,beat:beat+sub/16,limit,percent:C(p,0,100)})}
+ }const notes=scoreEvents(rows,setup.channels,limit),coverage=notes.length?Math.max(...notes.map(n=>n.B+n.d)):0;return{seed:opts.seed,model:'SkyTNT tv2o-medium',notes,events:count,coverage,beats:limit,stopped,channels:setup.channels};
+ }finally{disposeCache(baseCache)}
+}
