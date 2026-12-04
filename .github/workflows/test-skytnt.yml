@@ -1,0 +1,31 @@
+name: Test SkyTNT score inference
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/test-skytnt.yml'
+      - 'tests/skytnt-live.mjs'
+      - 'music-knowledge/skytnt-inference.mjs'
+      - 'music-knowledge/skytnt-score.mjs'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/models"
+          gh release download skytnt-tv2o-medium-v1 --pattern '*.onnx' --pattern SHA256SUMS --dir "$RUNNER_TEMP/models"
+          (cd "$RUNNER_TEMP/models"; sha256sum -c SHA256SUMS)
+      - name: Execute actual pretrained inference
+        run: |
+          npm install --no-save --package-lock=false onnxruntime-node@1.22.0
+          node tests/skytnt-live.mjs "$RUNNER_TEMP/models"
