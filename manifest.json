@@ -1,0 +1,78 @@
+{
+  "model": "skytnt/midi-model-tv2o-medium",
+  "precision": "INT4 blockwise weight-only",
+  "license": "Apache-2.0",
+  "files": [
+    {
+      "name": "model_base.onnx",
+      "size": 142034217,
+      "sha256": "f865644f07bc2f68bb740f33eecb1d2685fd53f7a01d57bf44b9a5707a9bcff9",
+      "chunks": [
+        {
+          "name": "model_base.onnx.part-000",
+          "size": 16777216,
+          "sha256": "fdffaaacaeb35911a4da7f06a6865967966810d02553eb3f8327be7691f4b618"
+        },
+        {
+          "name": "model_base.onnx.part-001",
+          "size": 16777216,
+          "sha256": "94604d4c1b5eed1406a4a1ca8650db40c64427b3f959ced09545cc6e7bf40b4d"
+        },
+        {
+          "name": "model_base.onnx.part-002",
+          "size": 16777216,
+          "sha256": "1453bd2ad5821151ed15513ff9430e8e6ad24fe5440774b12a486ef306597767"
+        },
+        {
+          "name": "model_base.onnx.part-003",
+          "size": 16777216,
+          "sha256": "53286c79f22fe10d55a4d9e1a6c696466419bd8822dd67e6e8040ce9a7d17e7b"
+        },
+        {
+          "name": "model_base.onnx.part-004",
+          "size": 16777216,
+          "sha256": "e486b3c24e559af78dcb915ddb2e94e907452b030a34929f4c62ac7285a5e148"
+        },
+        {
+          "name": "model_base.onnx.part-005",
+          "size": 16777216,
+          "sha256": "4a4b624f93c8fd9147f9bf4d9ce8142f5ff8e18fa10b0bff92f9f1327771713b"
+        },
+        {
+          "name": "model_base.onnx.part-006",
+          "size": 16777216,
+          "sha256": "c40abe456169361926c9a2451a700fa02fe2db991fb59ddde59ae4db8d3925e0"
+        },
+        {
+          "name": "model_base.onnx.part-007",
+          "size": 16777216,
+          "sha256": "c4e6f565c54e942e76a1a99a35256f25aa55b22e50bd043004003fcee2bc3890"
+        },
+        {
+          "name": "model_base.onnx.part-008",
+          "size": 7816489,
+          "sha256": "2cb82eaf48bb86635e32c54c362c22f515307ae872e852ac319001656375d880"
+        }
+      ]
+    },
+    {
+      "name": "model_token.onnx",
+      "size": 30520235,
+      "sha256": "c61dff5670d1d88bee4220cc4fb9744587e3623786e30ca29a18d993f185eaf8",
+      "chunks": [
+        {
+          "name": "model_token.onnx.part-000",
+          "size": 16777216,
+          "sha256": "c3561843ab60ebb05db5b9a8fbf239dd1184d8d77bc4aebb52cfefae61592e43"
+        },
+        {
+          "name": "model_token.onnx.part-001",
+          "size": 13743019,
+          "sha256": "dcbf246a49b03dae9ec8a88baf297045a69845c5c9872e522066eff58c877ae0"
+        }
+      ]
+    }
+  ],
+  "browserTested": true,
+  "runtime": "onnxruntime-web@1.22.0 WASM Chromium"
+}
