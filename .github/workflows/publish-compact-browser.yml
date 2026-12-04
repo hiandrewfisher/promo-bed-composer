@@ -1,0 +1,92 @@
+name: Publish browser-tested compact SkyTNT
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Build compact SkyTNT INT4 model"]
+    types: [completed]
+permissions:
+  contents: write
+concurrency:
+  group: skytnt-compact-browser
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download compact release and verify both model hashes
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/compact" "$RUNNER_TEMP/mirror"
+          gh release download skytnt-tv2o-medium-int4-v1 --pattern '*.onnx' --pattern manifest.json --pattern LICENSE.txt --dir "$RUNNER_TEMP/compact"
+          python - <<'PY'
+          import hashlib,json,os,pathlib
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"compact"
+          m=json.loads((root/"manifest.json").read_text())
+          assert m["model"]=="skytnt/midi-model-tv2o-medium" and m["precision"]=="INT4 blockwise weight-only"
+          assert {x["name"] for x in m["files"]}=={"model_base.onnx","model_token.onnx"}
+          for x in m["files"]:
+              p=root/x["name"]
+              assert p.stat().st_size==x["size"]
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==x["sha256"]
+          print("VERIFIED_COMPACT_BYTES",sum(x["size"] for x in m["files"]))
+          PY
+      - name: Test actual WebAssembly inference in Chromium
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false onnxruntime-web@1.22.0 playwright@1.51.1
+          npx playwright install chromium --with-deps
+          node tests/skytnt-browser.mjs "$RUNNER_TEMP/compact"
+      - name: Assemble browser-compatible resumable chunks
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,os,pathlib,shutil
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          src=root/"compact"; dst=root/"mirror"
+          m=json.loads((src/"manifest.json").read_text())
+          for f in m["files"]:
+              chunks=[]
+              with (src/f["name"]).open("rb") as stream:
+                  i=0
+                  while data:=stream.read(16*1024*1024):
+                      name=f'{f["name"]}.part-{i:03d}'
+                      (dst/name).write_bytes(data)
+                      chunks.append({"name":name,"size":len(data),"sha256":hashlib.sha256(data).hexdigest()})
+                      i+=1
+              f["chunks"]=chunks
+          m["browserTested"]=True
+          m["runtime"]="onnxruntime-web@1.22.0 WASM Chromium"
+          (dst/"manifest.json").write_text(json.dumps(m,indent=2))
+          shutil.copy(src/"LICENSE.txt",dst/"LICENSE.txt")
+          PY
+      - name: Publish compact browser mirror
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mirror"
+          git init -b model-weights-int4-v1
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Browser-tested compact SkyTNT INT4 model"
+          git remote add origin "https://github.com/$GH_REPO.git"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push --force origin HEAD:refs/heads/model-weights-int4-v1
+      - name: Verify mirror CORS and byte integrity
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/$GH_REPO/model-weights-int4-v1"
+          curl --fail --retry 5 --retry-all-errors -sS -H 'Origin: https://hiandrewfisher.github.io' -D "$RUNNER_TEMP/headers" "$base/manifest.json" -o "$RUNNER_TEMP/browser-manifest.json"
+          grep -i '^access-control-allow-origin: \*' "$RUNNER_TEMP/headers"
+          cmp "$RUNNER_TEMP/browser-manifest.json" "$RUNNER_TEMP/mirror/manifest.json"
+          part=$(jq -r '.files[0].chunks[0].name' "$RUNNER_TEMP/browser-manifest.json")
+          sha=$(jq -r '.files[0].chunks[0].sha256' "$RUNNER_TEMP/browser-manifest.json")
+          curl --fail --retry 5 --retry-all-errors -sS -H 'Origin: https://hiandrewfisher.github.io' -D "$RUNNER_TEMP/headers" "$base/$part" -o "$RUNNER_TEMP/test-part"
+          grep -i '^access-control-allow-origin: \*' "$RUNNER_TEMP/headers"
+          echo "$sha  $RUNNER_TEMP/test-part" | sha256sum -c
