@@ -23,9 +23,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/models"
-          gh release download skytnt-tv2o-medium-v1 --pattern '*.onnx' --pattern SHA256SUMS --dir "$RUNNER_TEMP/models"
-          (cd "$RUNNER_TEMP/models"; sha256sum -c SHA256SUMS)
+          gh release download skytnt-tv2o-medium-int4-v1 --pattern '*.onnx' --pattern manifest.json --dir "$RUNNER_TEMP/models"
+          (cd "$RUNNER_TEMP/models"; node -e 'const fs=require("fs"),c=require("crypto");for(const f of JSON.parse(fs.readFileSync("manifest.json")).files){if(c.createHash("sha256").update(fs.readFileSync(f.name)).digest("hex")!==f.sha256)throw Error(f.name);console.log(f.name+" OK")}')
       - name: Execute actual pretrained inference
         run: |
-          npm install --ignore-scripts --no-save --package-lock=false onnxruntime-node@1.22.0
-          node tests/skytnt-live.mjs "$RUNNER_TEMP/models"
+          npm install --ignore-scripts --no-save --package-lock=false onnxruntime-node@1.31.1
+          PBC_BENCH=1 node tests/skytnt-live.mjs "$RUNNER_TEMP/models"
